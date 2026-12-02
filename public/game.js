@@ -38,39 +38,48 @@ async function api(path, body, controller = new AbortController()) {
 }
 
 /* ── 실제 위치 기준 지도 배치 (화면 표시만 바꾸며 판정에는 쓰이지 않음) ── */
-// 역 좌표가 있는 실제 지도 모드에서는 위도·경도를 가로·세로 같은 축척으로 1000×600 화면에 맞춘다.
+// 위도·경도를 가로·세로 같은 축척으로 그리되, 배율은 역 수와 분포에 맞춘다.
+// 가장 가까운 역까지 거리의 중앙값이 화면에서 MAP_GAP 정도가 되도록 키우고, 지도 크기는 그만큼 늘어난다.
+const MAP_GAP = 130, MAP_PAD = 200, MIN_MARKER_GAP = 56;
 function layoutGeo(state) {
   if (!state || !Array.isArray(state.nodes) || !state.nodes.length) return;
   if (!(state.realMapEnabled || state.usesSegmentTimes || state.subwayPreview)) return;
   if (!state.nodes.every((n) => Number.isFinite(n.lat) && Number.isFinite(n.lng))) return;
   const lats = state.nodes.map((n) => n.lat), lngs = state.nodes.map((n) => n.lng);
-  const lat0 = Math.min(...lats), lat1 = Math.max(...lats), lng0 = Math.min(...lngs), lng1 = Math.max(...lngs);
-  const c = Math.cos(((lat0 + lat1) / 2) * Math.PI / 180), W = 1000, H = 600, PAD = 80;
-  const dx = Math.max((lng1 - lng0) * c, 1e-6), dy = Math.max(lat1 - lat0, 1e-6);
-  const k = Math.min((W - 2 * PAD) / dx, (H - 2 * PAD) / dy);
-  const ox = (W - dx * k) / 2, oy = (H - dy * k) / 2;
-  const pts = state.nodes.map((n) => ({ x: ox + (n.lng - lng0) * c * k, y: oy + (lat1 - n.lat) * k }));
-  spreadPoints(pts, 90);
-  // 간격 조정 후 다시 화면에 맞춤 (배경도 같은 비율로)
+  const lat1 = Math.max(...lats), lng0 = Math.min(...lngs);
+  const c = Math.cos(((Math.min(...lats) + lat1) / 2) * Math.PI / 180);
+  const pts = state.nodes.map((n) => ({ x: (n.lng - lng0) * c, y: lat1 - n.lat }));
+  const near = nearestGaps(pts).sort((x, y) => x - y);
+  const median = near.length ? near[Math.floor(near.length / 2)] : 0.01;
+  // 1km 당 40~600 단위 사이로 제한 (역이 1~2개이거나 한 점에 몰린 경우 대비)
+  const k = Math.min(600 * 111, Math.max(40 * 111, MAP_GAP / Math.max(median, 1e-4)));
+  pts.forEach((p) => { p.x *= k; p.y *= k; });
+  nudgeClose(pts, MIN_MARKER_GAP);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(Math.max(...xs) - x0, 1), bh = Math.max(Math.max(...ys) - y0, 1);
-  const f = Math.min((W - 2 * PAD) / bw, (H - 2 * PAD) / bh);
-  const tx = (W - bw * f) / 2 - x0 * f, ty = (H - bh * f) / 2 - y0 * f;
-  state.geo = { c, k: k * f, ox: ox * f + tx, oy: oy * f + ty, lng0, lat1 };
-  state.nodes.forEach((n, i) => { n.x = Math.round(pts[i].x * f + tx); n.y = Math.round(pts[i].y * f + ty); });
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const w = Math.max(1000, Math.max(...xs) - x0 + 2 * MAP_PAD), h = Math.max(600, Math.max(...ys) - y0 + 2 * MAP_PAD);
+  const ox = (w - (Math.max(...xs) - x0)) / 2 - x0, oy = (h - (Math.max(...ys) - y0)) / 2 - y0;
+  state.nodes.forEach((n, i) => { n.x = Math.round(pts[i].x + ox); n.y = Math.round(pts[i].y + oy); });
+  state.geo = { c, k, ox, oy, lng0, lat1 };
+  // 축소해서 볼 수 있는 바깥 여백까지 포함한 지도 범위 (가로:세로 = 5:3 이상)
+  const ww = Math.max(w + 800, (h + 600) / 0.6), wh = Math.max(h + 600, ww * 0.6);
+  state.world = { x: w / 2 - ww / 2, y: h / 2 - wh / 2, w: ww, h: wh };
 }
-// 가까운 역끼리 최소 간격 확보
-function spreadPoints(pts, minGap) {
-  for (let round = 0; round < 40; round++) {
+function nearestGaps(pts) {
+  return pts.map((a, i) => Math.min(...pts.map((b, j) => (i === j ? Infinity : Math.hypot(a.x - b.x, a.y - b.y)))));
+}
+// 마커끼리 맞닿을 만큼 붙은 역만 살짝 떨어뜨린다
+function nudgeClose(pts, minGap) {
+  for (let round = 0; round < 30; round++) {
     let moved = false;
     for (let i = 0; i < pts.length; i++) {
       for (let j = i + 1; j < pts.length; j++) {
         let dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y, d = Math.hypot(dx, dy);
         if (d >= minGap) continue;
         if (d < 0.01) { dx = 1; dy = 0; d = 1; }
-        const push = (minGap - d) / 2, ux = dx / d, uy = dy / d;
-        pts[i].x -= ux * push; pts[i].y -= uy * push;
-        pts[j].x += ux * push; pts[j].y += uy * push;
+        const push = (minGap - d) / 2;
+        pts[i].x -= (dx / d) * push; pts[i].y -= (dy / d) * push;
+        pts[j].x += (dx / d) * push; pts[j].y += (dy / d) * push;
         moved = true;
       }
     }
@@ -87,26 +96,86 @@ function smoothPath(pts, closed) {
   return closed ? d + ' Z' : d + ` L${pts[pts.length - 1].join(' ')}`;
 }
 // 배경: 실제 지도 모드는 강·산을 실제 자리에, 기본 모드는 격자만 그린다.
-function backgroundSvg() {
-  let h = `<rect x="${WORLD.x}" y="${WORLD.y}" width="${WORLD.w}" height="${WORLD.h}" fill="var(--map)" pointer-events="none"/>`;
+// taken: 역 마커·이름이 차지한 영역. 강·산 이름은 이 영역과 겹치지 않는 자리에만 쓴다.
+function backgroundSvg(taken = []) {
+  const W = world();
+  let h = `<rect x="${W.x}" y="${W.y}" width="${W.w}" height="${W.h}" fill="var(--map)" pointer-events="none"/>`;
   if (S.geo && typeof GEO_FEATURES !== 'undefined') {
     const g = S.geo, P = ([lat, lng]) => geoPoint(g, lat, lng);
     h += GEO_FEATURES.parks.map((f) => `<path class="geo-park" d="${smoothPath(f.points.map(P), true)}"/>`).join('');
     h += GEO_FEATURES.rivers.map((f) => `<path class="geo-water" stroke-width="${f.width * 1.4}" d="${smoothPath(f.points.map(P), false)}"/>`).join('');
-    h += GEO_FEATURES.parks.filter((f) => f.points.length).map((f) => { const [x, y] = P(f.label); return `<text class="geo-label park" x="${x}" y="${y}">${escapeHtml(f.name)}</text>`; }).join('');
-    h += GEO_FEATURES.rivers.filter((f) => f.label).map((f) => { const [x, y] = P(f.points[Math.floor(f.points.length / 2)]); return `<text class="geo-label water" x="${x + 10}" y="${y}">${escapeHtml(f.name)}</text>`; }).join('');
+    const free = (box) => !taken.some((t) => boxHit(box, t));
+    const put = (cls, spots, name) => {
+      const width = name.length * 12 + 6;
+      for (const [x, y] of spots) {
+        const box = cls === 'park' ? [x - width / 2, y - 12, x + width / 2, y + 4] : [x, y - 12, x + width, y + 4];
+        if (free(box)) { taken.push(box); return `<text class="geo-label ${cls}" x="${x}" y="${y}">${escapeHtml(name)}</text>`; }
+      }
+      return '';
+    };
+    h += GEO_FEATURES.parks.map((f) => { const [x, y] = P(f.label); return put('park', [[x, y], [x, y - 22], [x, y + 22]], f.name); }).join('');
+    h += GEO_FEATURES.rivers.filter((f) => f.label).map((f) => {
+      const n = f.points.length, spots = [0.5, 0.35, 0.65, 0.2, 0.8].map((t) => P(f.points[Math.min(n - 1, Math.round(t * (n - 1)))])).map(([x, y]) => [x + 10, y]);
+      return put('water', spots, f.name);
+    }).join('');
   } else {
     let grid = '';
-    for (let x = -500; x <= 1500; x += 100) grid += `M${x} -300V900`;
-    for (let y = -300; y <= 900; y += 100) grid += `M-500 ${y}H1500`;
+    for (let x = Math.floor(W.x / 100) * 100; x <= W.x + W.w; x += 100) grid += `M${x} ${W.y}V${W.y + W.h}`;
+    for (let y = Math.floor(W.y / 100) * 100; y <= W.y + W.h; y += 100) grid += `M${W.x} ${y}H${W.x + W.w}`;
     h += `<path class="map-grid" d="${grid}"/>`;
   }
   return h;
 }
+const boxHit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 // 노선 색 (서울교통공사·코레일 노선도 대표색). 기본 모드처럼 호선 정보가 없으면 중립색.
 const LINE_COLOR = { 1: '#0052A4', 2: '#00A84D', 3: '#EF7C1C', 4: '#00A5DE', 5: '#996CAC', 6: '#CD7C2F', 7: '#747F00', 8: '#E6186C', 9: '#BDB092', K: '#77C4A3', B: '#F5A200', S: '#D4003B' };
 const edgeMode = (e) => MODE_ORDER.find((m) => e.opts && e.opts[m] != null) || null;
 const edgeColor = (e, m = edgeMode(e)) => (m === 'subway' ? LINE_COLOR[e.lineId] || '#4b6a66' : m === 'bus' ? '#E8590C' : m === 'walk' ? '#6b7280' : 'var(--edge)');
+
+// 역 이름 자리 고르기: 아래 · 위 · 오른쪽 · 왼쪽 · 대각선 중 다른 마커·이름·아이콘과 가장 덜 겹치는 곳.
+// 중요한 역(현재·선택·이동 가능·목적지·출발)부터 자리를 잡는다.
+function placeLabels(reach, look) {
+  const marks = S.nodes.map((n) => { const r = look(n).r + 4; return [n.x - r, n.y - r, n.x + r, n.y + r]; });
+  [S.start, S.dest, S.errand && S.errand.node].filter((id) => id != null).forEach((id) => { const n = S.nodes[id]; marks.push([n.x - 15, n.y - 48, n.x + 15, n.y - 16]); });
+  const order = [...S.nodes].sort((a, b) => rank(a) - rank(b));
+  function rank(n) { return n.id === S.cur ? 0 : n.id === sel ? 1 : reach.has(n.id) ? 2 : n.id === S.dest ? 3 : n.id === S.start ? 4 : 5; }
+  const segs = S.edges.map((e) => [S.nodes[e.a], S.nodes[e.b]]);
+  const placed = [], at = {};
+  order.forEach((n) => {
+    const { quiet, r } = look(n), fs = quiet ? 12 : 14, w = n.name.length * fs + 6;
+    const spots = [[0, r + fs + 6, 'middle'], [0, -r - 8, 'middle'], [r + 8, 5, 'start'], [-r - 8, 5, 'end'], [r + 4, r + fs + 2, 'start'], [-r - 4, r + fs + 2, 'end'], [r + 4, -r - 4, 'start'], [-r - 4, -r - 4, 'end']];
+    let best = null;
+    spots.forEach(([dx, dy, anchor], i) => {
+      const x = n.x + dx, y = n.y + dy, left = anchor === 'middle' ? x - w / 2 : anchor === 'start' ? x : x - w;
+      const box = [left, y - fs, left + w, y + 4];
+      let score = i * 0.5;
+      marks.forEach((m, j) => { if (j !== n.id && boxHit(box, m)) score += 100; });
+      placed.forEach((p) => { if (boxHit(box, p)) score += 100; });
+      segs.forEach(([a, b]) => { if (a !== n && b !== n && segHitsBox(a, b, box)) score += 3; });
+      if (!best || score < best.score) best = { x, y, anchor, box, score };
+    });
+    placed.push(best.box);
+    const mk = marks[n.id];
+    at[n.id] = { x: best.x, y: best.y, anchor: best.anchor, hit: [Math.min(best.box[0], mk[0]) - 4, Math.min(best.box[1], mk[1]) - 4, Math.max(best.box[2], mk[2]) + 4, Math.max(best.box[3], mk[3]) + 4] };
+  });
+  return { at, taken: [...placed, ...marks] };
+}
+function segHitsBox(a, b, box) {
+  const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12));
+  for (let i = 0; i <= steps; i++) {
+    const x = a.x + ((b.x - a.x) * i) / steps, y = a.y + ((b.y - a.y) * i) / steps;
+    if (x > box[0] && x < box[2] && y > box[1] && y < box[3]) return true;
+  }
+  return false;
+}
+
+// 노선도 창: 지도 크기가 판마다 달라서 역이 있는 범위로 맞춘다
+function subwayViewBox() {
+  if (!S.geo) return '0 0 1000 600';
+  const xs = S.nodes.map((n) => n.x), ys = S.nodes.map((n) => n.y);
+  const x0 = Math.min(...xs) - 80, y0 = Math.min(...ys) - 60, w = Math.max(...xs) - x0 + 80, h = Math.max(...ys) - y0 + 80;
+  return `${x0} ${y0} ${Math.max(w, h / 0.6)} ${Math.max(h, w * 0.6)}`;
+}
 
 /* ── 상태 ── */
 let S = null;            // 서버가 준 라운드 상태
@@ -209,7 +278,8 @@ function openSettings() {
 
 /* ── 지도 뷰 (viewBox 줌 애니메이션) ── */
 const map = $('#map');
-const WORLD = { x: -500, y: -300, w: 2000, h: 1200 };   // 지도 바깥 여백 (축소 시 보이는 영역)
+const BASE_WORLD = { x: -500, y: -300, w: 2000, h: 1200 };   // 지도 바깥 여백 (축소 시 보이는 영역)
+const world = () => (S && S.world) || BASE_WORLD;
 function setVB() {
   map.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const px = Math.min(map.clientWidth / vb.w, map.clientHeight / vb.h);   // 화면px / 지도단위
@@ -217,19 +287,35 @@ function setVB() {
   if (typeof placeModes === 'function') placeModes();
 }
 // 처음 화면·전체 보기: 실제 지도 모드는 역이 있는 범위에 맞춰 확대하고, 기본 모드는 전체 지도를 보여 준다.
-function homeView() {
-  if (!S || !S.geo) return { cx: 500, cy: 300, s: 1 };
-  const xs = S.nodes.map((n) => n.x), ys = S.nodes.map((n) => n.y), m = 95;
+// 주어진 역들이 화면에 다 들어오는 위치·배율
+function fitView(nodes, m = 95) {
+  const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const ratio = map.clientWidth && map.clientHeight ? Math.max(0.6, map.clientHeight / map.clientWidth) : 0.6;
-  const s = Math.min(1, Math.max(0.25, Math.max(x1 - x0 + 2 * m, (y1 - y0 + 2 * m) / ratio) / 1000));
+  const s = Math.min(maxScale(), Math.max(0.25, Math.max(x1 - x0 + 2 * m, (y1 - y0 + 2 * m) / ratio) / 1000));
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s };
 }
+const maxScale = () => Math.max(1, world().w / 1000);
+// 전체 보기: 실제 지도 모드는 모든 역, 기본 모드는 기본 지도 전체
+const homeView = () => (S && S.geo ? fitView(S.nodes) : { cx: 500, cy: 300, s: 1 });
 const zoomHome = (ms) => { const h = homeView(); return zoomTo(h.cx, h.cy, h.s, ms); };
+// 시작 화면: 출발역과 지금 갈 수 있는 역 중심
+function startView() {
+  if (!S || !S.geo) return homeView();
+  const focus = [S.nodes[S.cur], ...availableDestinations().map((id) => S.nodes[id])];
+  const v = fitView(focus, 150);
+  return { ...v, s: Math.max(v.s, 0.6) };
+}
+// 이동한 역이 화면 가장자리에 걸리면 따라간다
+function keepInView(n) {
+  const mx = vb.w * 0.15, my = vb.h * 0.15;
+  if (n.x < vb.x + mx || n.x > vb.x + vb.w - mx || n.y < vb.y + my || n.y > vb.y + vb.h - my) zoomTo(n.x, n.y, vb.w / 1000, 400);
+}
 function clampVB() {
-  vb.w = Math.min(WORLD.w, Math.max(250, vb.w)); vb.h = vb.w * 0.6;
-  vb.x = Math.min(WORLD.x + WORLD.w - vb.w, Math.max(WORLD.x, vb.x));
-  vb.y = Math.min(WORLD.y + WORLD.h - vb.h, Math.max(WORLD.y, vb.y));
+  const W = world();
+  vb.w = Math.min(W.w, Math.max(250, vb.w)); vb.h = vb.w * 0.6;
+  vb.x = Math.min(W.x + W.w - vb.w, Math.max(W.x, vb.x));
+  vb.y = Math.min(W.y + W.h - vb.h, Math.max(W.y, vb.y));
 }
 // 마우스 휠: 커서 위치 기준 확대/축소 / 드래그: 이동 / 더블클릭: 전체 보기
 function svgPoint(ev) { const p = map.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(map.getScreenCTM().inverse()); }
@@ -302,7 +388,7 @@ function zoomTo(cx, cy, scale, ms = 700) {
 }
 function zoomBy(m) {
   const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
-  const s = Math.min(2, Math.max(0.25, (vb.w / 1000) * m));
+  const s = Math.min(maxScale(), Math.max(0.25, (vb.w / 1000) * m));
   zoomTo(cx, cy, s, 200);
 }
 $('#z-in').onclick = () => zoomBy(0.75);
@@ -320,8 +406,14 @@ const ln = (a, b, cls) => { const A = S.nodes[a], B = S.nodes[b]; return `<line 
 function render() {
   if (!S) return;
   const reach = new Set(availableDestinations());
+  const look = (n) => {
+    const reachable = reach.has(n.id);
+    const quiet = !reachable && n.id !== S.cur && n.id !== S.dest && n.id !== S.start;   // 지금 갈 수 없는 역은 작고 흐리게
+    return { reachable, quiet, r: n.id === S.cur ? 12 : quiet ? 7 : 10 };
+  };
+  const labels = placeLabels(reach, look);
   let h = '';
-  h += backgroundSvg();
+  h += backgroundSvg(labels.taken);
   // 간선: 지금 갈 수 있는 구간과 지나온 구간만 진하게, 나머지는 옅게. 대표 수단 하나의 모양으로 그린다.
   const done = new Set(S.path.map((st) => [Math.min(st.from, st.to), Math.max(st.from, st.to)].join(':')));
   const parts = { idle: '', act: '' };
@@ -347,15 +439,14 @@ function render() {
     if (n.id === sel) cls.push('sel');
     if (n.id === S.cur) cls.push('cur');
     if (n.id === S.dest) cls.push('dest');
-    const reachable = reach.has(n.id);
-    const quiet = !reachable && n.id !== S.cur && n.id !== S.dest && n.id !== S.start;   // 지금 갈 수 없는 역은 작고 흐리게
+    const { reachable, quiet, r } = look(n);
     if (quiet) cls.push('quiet');
-    const r = n.id === S.cur ? 12 : quiet ? 7 : 10;
+    const L = labels.at[n.id], hit = L.hit;
     return `<g class="station-target" data-id="${n.id}" ${reachable ? `role="button" tabindex="0" aria-label="${escapeHtml(n.name)} 선택" aria-pressed="${n.id === sel}"` : ''}>
-      <rect class="station-hit" x="${n.x - 35}" y="${n.y - 24}" width="70" height="66" rx="12"/>
+      <rect class="station-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2] - hit[0]}" height="${hit[3] - hit[1]}" rx="10"/>
       ${n.isTransfer && !quiet ? `<circle class="xfer-ring" cx="${n.x}" cy="${n.y}" r="${r + 5}"/>` : ''}
       <circle class="${cls.join(' ')}" cx="${n.x}" cy="${n.y}" r="${r}"/>
-      <text class="label${quiet ? ' quiet' : ''}" x="${n.x}" y="${n.y + (quiet ? 24 : 32)}">${escapeHtml(n.name)}</text></g>`;
+      <text class="label${quiet ? ' quiet' : ''}" x="${L.x}" y="${L.y}" text-anchor="${L.anchor}">${escapeHtml(n.name)}</text></g>`;
   }).join('');
   const st = S.nodes[S.start], ds = S.nodes[S.dest];
   h += `<text x="${st.x}" y="${st.y - 22}" font-size="24" pointer-events="none" text-anchor="middle">⌂</text>`;
@@ -525,7 +616,7 @@ async function startRound(retry) {
   $('#mission').textContent = `${d.name}에 도착하기`;
   $('#mission-sub').innerHTML = missionSub();
   show('game'); initPanels(); render(); updateHud();
-  { const h = homeView(); vb = { x: h.cx - 500 * h.s, y: h.cy - 300 * h.s, w: 1000 * h.s, h: 600 * h.s }; setVB(); }
+  { const h = startView(); vb = { x: h.cx - 500 * h.s, y: h.cy - 300 * h.s, w: 1000 * h.s, h: 600 * h.s }; setVB(); }
   const play = Number(store.get('route.plays', 0)) + 1;
   store.set('route.plays', play); sess.set('plays', sess.get('plays', 0) + 1);
   busy = false; updateFooter();
@@ -574,6 +665,7 @@ async function moveBy(mode) {
     S = r.state; sel = null; selMode = null;
     markerPos = { x: S.nodes[S.cur].x, y: S.nodes[S.cur].y };
     render(); updateHud();
+    if (!r.result) keepInView(S.nodes[S.cur]);
     busy = false; updateFooter();
     if (r.result) onRoundEnd(r.result);
   } catch (e) {
@@ -908,7 +1000,7 @@ function roundSubwayHTML() {
   Object.keys(adj).forEach((k) => { if (comp[k] !== undefined) return; const q = [Number(k)]; comp[k] = c; while (q.length) { const n = q.pop(); adj[n].forEach((m) => { if (comp[m] === undefined) { comp[m] = c; q.push(m); } }); } c += 1; });
   const col = (n) => palette[comp[n] % palette.length];
   let h = `<div class="sub-legend"><span><i style="background:var(--accent)"></i>지하철 구간 (기본요금 ${won(1550)}, 환승·별도운임은 이동 견적에 표시)</span><span>흐린 역: 지하철 없음</span><span>📍 출발 · 🚩 목적지 · 채워진 역: 현재 위치</span></div>
-    <svg viewBox="0 0 1000 600">`;
+    <svg viewBox="${subwayViewBox()}">`;
   se.forEach((e) => {
     const A = S.nodes[e.a], B = S.nodes[e.b];
     h += `<line class="sline" stroke="${col(e.a)}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>

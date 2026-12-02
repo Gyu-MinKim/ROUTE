@@ -568,8 +568,8 @@ body.has-stam .info-stam { display:block; }
 body.dark .geo-label.park { fill:#9db394; }
 body.dark .geo-label.water { fill:#8fb7c9; }
 .edge { stroke-linecap:round; }
-.edge.idle { stroke-width:4; opacity:.32; }
-.edge.idle.m-bus, .edge.idle.m-walk { stroke:var(--edge)!important; opacity:.8; stroke-width:3; }
+.edge.idle { stroke-width:4; opacity:.25; }
+.edge.idle.m-bus, .edge.idle.m-walk { stroke:var(--edge)!important; opacity:.5; stroke-width:3; }
 .edge.act { stroke-width:7; opacity:1; }
 .edge.used { stroke-width:8; opacity:1; }
 .edge.hot { stroke-width:10; opacity:1; stroke-opacity:1; }
