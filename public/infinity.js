@@ -912,6 +912,7 @@ $('#help').onclick=()=>$('#rules').showModal();
 // ROUTE의 기존 설정에서 화면 옵션만 바꾼다. 연습 A 조건은 이 화면에만 적용한다.
 const motion = $('#motion');
 const darkMode = $('#dark-mode');
+const travelSpeed = $('#travel-speed');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const quietTrial = new URLSearchParams(location.search).get('feedback') === 'A';
 function readSettings() {
@@ -920,23 +921,29 @@ function readSettings() {
 }
 function applyDisplay() {
   document.body.classList.toggle('dark', darkMode.checked);
-  document.body.classList.toggle('quiet', motion.checked || reducedMotion.matches || quietTrial);
+  const quietDisplay = motion.checked || reducedMotion.matches || quietTrial;
+  document.body.classList.toggle('quiet', quietDisplay);
+  travelSpeed.disabled = quietDisplay;
 }
 function loadDisplay() {
   const settings = readSettings();
   darkMode.checked = settings.dark ?? false;
   motion.checked = settings.reduce ?? reducedMotion.matches;
+  const speed = String(settings.travelSpeed ?? 1);
+  travelSpeed.value = Array.from(travelSpeed.options).some(option => option.value === speed) ? speed : '1';
   applyDisplay();
 }
 function saveDisplay() {
   applyDisplay();
   try {
     localStorage.setItem('route.settings', JSON.stringify({
-      ...readSettings(), dark: darkMode.checked, reduce: motion.checked
+      ...readSettings(), dark: darkMode.checked, reduce: motion.checked,
+      travelSpeed: Number(travelSpeed.value)
     }));
   } catch { /* 저장소가 차단돼도 이 탭에는 적용한다. */ }
 }
-darkMode.onchange = motion.onchange = saveDisplay;
+darkMode.onchange = motion.onchange = travelSpeed.onchange = saveDisplay;
+reducedMotion.addEventListener('change', applyDisplay);
 window.addEventListener('storage', e => {
   if (e.key === 'route.erased') location.replace('/');
   if (e.key === 'route.settings') loadDisplay();

@@ -1,4 +1,5 @@
 import {drawWholeMap} from './whole-map.mjs';
+import {paintAuthoredAmbient} from './authored-ambient.mjs';
 import {getScalePainter,scalePolicy} from './scenic-scale.mjs';
 import {loadDistrictBlock,fitDistrictBlocks} from './scenic-blocks.mjs';
 import {loadSignatures,signatureBounds} from './scenic-signatures.mjs';
@@ -202,7 +203,7 @@ export async function paintScene(canvas,geo,{dpr=1,reducedMotion=false,paintLaye
   // Art must be registered against the identical runtime road plan.
   if ((!scale||scale==='pinned') && !skipWholeMap && await drawWholeMap(canvas,geo,{skipCentralEdition})){
     if(scale==='pinned')canvas.dataset.scaleStatus='pinned';
-    return () => {};
+    return paintAuthoredAmbient(canvas,geo,{paintLayer,reducedMotion});
   }
   if(scale==='pinned')throw new Error('Locked reference artwork unavailable');
   const load=files[geo.district]||files.central;

@@ -360,10 +360,14 @@ function travel(a,b,edgeId) {
   markRoute(b,edge.id);
   const mark=$('#player');
   const length=line.getTotalLength();
-  const duration=edge.kind==='secret'?340:460;
+  // This only scales the visual playback after a successful server move.
+  const selection=Number(document.getElementById('travel-speed')?.value);
+  const speed=[0.75,1,1.5,2].includes(selection)?selection:1;
+  const duration=(edge.kind==='secret'?340:460)/speed;
   return new Promise(resolve=>{
     const start=performance.now();
     function step(now){
+      if(quiet()){resolve();return;}
       const f=clamp((now-start)/duration,0,1);
       const v=f*f*(3-2*f);
       const p=routePose(edge,geo.nodes,line,a,v,length);

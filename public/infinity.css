@@ -60,6 +60,9 @@ dialog::backdrop {background:#172b275e;backdrop-filter:blur(4px)}
 .setting,.tutorial-heading{display:flex;align-items:center;gap:10px}
 .setting{min-height:50px;cursor:pointer;border-top:1px solid var(--line)}
 .setting input{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--accent);cursor:pointer}
+#travel-speed{min-height:44px;min-width:85px;padding:5px 9px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
+#travel-speed:disabled{color:var(--muted);cursor:default}
+#settings-dialog #travel-speed-note{margin:0 0 9px;color:var(--muted);font-size:12px}
 #settings-dialog .setting,.tutorial-heading{justify-content:space-between}
 .tutorial-heading{margin:-8px 0 8px}
 #tutorial-progress{color:var(--accent);margin-left:6px}
