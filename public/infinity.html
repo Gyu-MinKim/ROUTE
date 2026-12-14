@@ -95,15 +95,15 @@
   </div>
   <section>
     <h2 tabindex="-1">도착역 선택</h2>
-    <p>시청 → 동문 · 제한 시간 13분</p>
+    <p data-opening="공원 → 항구 · 남은 시간 14분">시청 → 동문 · 제한 시간 13분</p>
     <div class="practice-map">
       <div class="practice-track" aria-hidden="true">
         <i class="line-north"></i><i class="line-south"></i>
         <i class="line-west"></i><i class="line-center"></i><i class="line-east"></i>
       </div>
-      <span class="practice-stop">북광장</span>
-      <span class="practice-stop current"><b>현재</b>시청</span>
-      <button class="practice-stop" id="practice-goal"><b>도착</b>동문</button>
+      <span class="practice-stop" data-opening="시계탑">북광장</span>
+      <span class="practice-stop current"><b>현재</b><span data-opening="공원">시청</span></span>
+      <button class="practice-stop" id="practice-goal"><b>도착</b><span data-opening="항구">동문</span></button>
       <span class="practice-stop">중앙역</span>
       <span class="practice-stop">시장</span>
       <span class="practice-stop">상업지</span>
@@ -112,7 +112,7 @@
   </section>
   <section hidden>
     <h2 tabindex="-1">이동 수단 선택</h2>
-    <div class="practice-route"><b>시청</b><span></span><b>동문</b></div>
+    <div class="practice-route"><b data-opening="공원">시청</b><span></span><b data-opening="항구">동문</b></div>
     <div id="practice-modes" role="group" aria-label="이동 수단"></div>
     <div id="practice-budget" class="practice-summary" aria-live="polite"></div>
   </section>

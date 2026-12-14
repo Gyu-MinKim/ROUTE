@@ -87,6 +87,12 @@ dialog::backdrop {background:#172b275e;backdrop-filter:blur(4px)}
 .line-west,.line-center,.line-east{height:100%;border-left:4px solid}
 .line-center{left:50%}
 .line-east{right:0;border-left:4px dotted var(--walk)}
+/* The ordinary tutorial shows the final two links of central-024. */
+#tutorial.central-opening .practice-map{grid-template-rows:1fr;height:146px}
+.central-opening .practice-stop:nth-last-child(-n+3),.central-opening .practice-track i{display:none}
+.central-opening .practice-track{top:calc(50% + 6px);bottom:auto;border-top:3px dotted var(--walk)}
+.central-opening .practice-track::before,.central-opening .practice-track::after{content:"";position:absolute;top:-8px;width:50%;border-top:3px dashed var(--bus)}
+.central-opening .practice-track::after{left:50%;border-top:3px solid var(--blue)}
 .practice-stop{
   position:relative;display:flex;justify-content:center;align-items:end;
   padding:0;font-size:14px;font-weight:700;

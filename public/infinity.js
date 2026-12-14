@@ -808,21 +808,35 @@ function setTutorialEnabled(enabled) {
   catch { /* Keep the setting for this tab when storage is blocked. */ }
 }
 // A separate example of the last hop after walking from 서문 through 북광장.
-const practiceMoves = {
+const originalMoves = {
   walk: { time: 10, cost: 0, stamina: 10 },
   bus: { time: 8, cost: 1500, stamina: 3 },
   subway: { time: 5, cost: 1550, stamina: 1 }
 };
-const practiceStart = { time: 13, money: 4200, stamina: 79 };
+// 중앙역 → 시계탑 → 공원을 도보로 이동한 후의 마지막 한 구간.
+const openingMoves = {
+  walk: { time: 9, cost: 0, stamina: 9 },
+  subway: { time: 5, cost: 1550, stamina: 1 }
+};
+const practiceLabels = [...tutorial.querySelectorAll('[data-opening]')].map(el=>[el,el.textContent]);
+let practiceStart, practiceMoves;
 const practiceModes = $('#practice-modes');
 const practiceNext = $('#tutorial-next');
 let practiceMove, practiceReward;
 
-practiceModes.innerHTML = Object.entries(practiceMoves).map(([mode, move]) =>
+function preparePractice() {
+  const opening = !dailyMode && !designMode && !run?.challengeDay &&
+    (run?.stage !== 1 || run.mission.artworkId === 'central-024');
+  tutorial.classList.toggle('central-opening', opening);
+  for (const [el,original] of practiceLabels) el.textContent = opening ? el.dataset.opening : original;
+  practiceStart = opening ? { time: 14, money: 4200, stamina: 80 } : { time: 13, money: 4200, stamina: 79 };
+  practiceMoves = opening ? openingMoves : originalMoves;
+  practiceModes.innerHTML = Object.entries(practiceMoves).map(([mode, move]) =>
   `<button data-practice-mode="${mode}">
     <b>${gamePic(mode)} ${modeNames[mode]}</b><span>${move.time}분</span>
     <span>${won(move.cost)}</span><span>체력 −${move.stamina}</span>
   </button>`).join('');
+}
 
 function previewPracticeMove(mode) {
   practiceMove = practiceMoves[mode];
@@ -873,6 +887,7 @@ function tutorialPage(index) {
   tutorial.scrollTop = 0;
 }
 function showTutorial() {
+  preparePractice();
   previewPracticeMove(null);
   tutorialPage(0);
   $('#hide-tutorial').checked = !tutorialEnabled();
