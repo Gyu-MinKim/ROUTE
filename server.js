@@ -65,9 +65,19 @@ function saveRound(req, round, changes) {
 }
 if (infinityEnabled) {
   app.use('/api/infinity', require('./lib/infinity/router').router(store));
+}
+// Only the browser JavaScript key is public. Never substitute a REST or admin key.
+const kakaoMapKey = process.env.KAKAO_MAP_JS_KEY?.trim();
+const mapSdk = kakaoMapKey && /^[a-zA-Z0-9_-]+$/.test(kakaoMapKey)
+  ? `<script defer src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=${kakaoMapKey}&amp;autoload=false"></script>`
+  : '';
+if (infinityEnabled || mapSdk) {
   app.get(['/', '/index.html'], (req, res) => {
-    const home = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8')
-    .replace('<!-- infinity-entry -->', '<a class="btn quiet" href="/infinity.html">INFINITY · 중앙지구 도전 ↗</a>');
+    let home = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8')
+      .replace('<!-- kakao-map-sdk -->', mapSdk);
+    if (infinityEnabled) {
+      home = home.replace('<!-- infinity-entry -->', '<a class="btn quiet" href="/infinity.html">INFINITY · 중앙지구 도전 ↗</a>');
+    }
     res.type('html').send(home);
   });
 }
@@ -110,11 +120,13 @@ app.get('/api/kakao/weights', async (req, res) => {
 // ── 기록 파일: 없거나 깨져도 빈 기록으로 시작 (재시작/초기화 안전) ──
 function readHistory(strict = false) {
   try {
-    const h = JSON.parse(fs.readFileSync(HISTORY, 'utf8'));
+    // A configured legacy source is read only by the one-time SQLite importer.
+    const source = (strict && process.env.ROUTE_LEGACY_HISTORY) || HISTORY;
+    const h = JSON.parse(fs.readFileSync(source, 'utf8'));
     if (!Array.isArray(h) && strict) throw Error('Invalid legacy history');
     return Array.isArray(h) ? h : [];
   } catch (error) {
-    if (strict && error.code !== 'ENOENT') throw error;
+    if (strict && (process.env.ROUTE_LEGACY_HISTORY || error.code !== 'ENOENT')) throw error;
     return [];
   }
 }
@@ -515,6 +527,13 @@ app.use((err, req, res, next) => { // eslint-disable-line
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`ROUTE planner: http://localhost:${PORT}`));
+  const server = app.listen(PORT, process.env.ROUTE_BIND_HOST || undefined, () => {
+    console.log(`ROUTE planner: http://localhost:${PORT}`);
+  });
+  function shutdown() {
+    server.close(() => store?.db.close());
+  }
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 module.exports = app;

@@ -73,6 +73,15 @@
   <p>화면 설정은 ROUTE와 INFINITY에 함께 적용돼요.</p>
   <label class="setting">다크 모드<input id="dark-mode" type="checkbox"></label>
   <label class="setting">애니메이션 줄이기<input id="motion" type="checkbox"></label>
+  <label class="setting">이동 애니메이션 속도
+    <select id="travel-speed" aria-describedby="travel-speed-note">
+      <option value="0.75">0.75×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2×</option>
+    </select>
+  </label>
+  <p id="travel-speed-note">화면에서만 적용돼요. 게임 시간과 요금은 그대로예요.</p>
   <label class="setting">새 도전을 시작할 때 튜토리얼 보기<input id="auto-tutorial" type="checkbox" checked></label>
   <form method="dialog" class="pair">
     <button id="replay-tutorial" type="button">튜토리얼 보기</button>
@@ -222,6 +231,7 @@
     <button id="zoom"><svg aria-hidden="true"><use href="#enlarge"/></svg>확대</button>
     <button id="reset"><svg aria-hidden="true"><use href="#fit"/></svg>전체 지도</button>
   </div>
+  <button id="names" aria-pressed="false">모든 역 이름 보기</button>
   <button id="view-details">미션 · 특성 · 이동 기록</button>
   <button id="view-sites">현재 역 시설</button>
   <button data-journal>탐험 도감</button>
