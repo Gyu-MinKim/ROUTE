@@ -117,6 +117,7 @@ function boot() {
         <div class="intro-actions">
           <button class="primary" id="begin">${info.currentRunId?(dailyMode?'일일 도전 이어하기':'도전 이어하기'):dailyMode?'일일 도전 시작하기':'새 도전 시작하기'}</button>
           <button id="view-tutorial">튜토리얼 보기</button>
+          ${normal.samplesEnabled===true ? '<a href="/scenic.html">지구 체험</a>' : ''}
         </div>
       </section>
     </article>

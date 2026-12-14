@@ -19,8 +19,8 @@
 body {margin:0;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 .sr {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .symbols {position:absolute}
-button {display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;letter-spacing:inherit;color:inherit;padding:0;border:none;background:none;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation;border-radius:14px}
-button:focus-visible {outline:3px solid #007284;outline-offset:2px}
+button,#options a {display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;letter-spacing:inherit;color:inherit;padding:0;border:none;background:none;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation;border-radius:14px}
+button:focus-visible,#options a:focus-visible {outline:3px solid #007284;outline-offset:2px}
 button:active:enabled {filter:brightness(.92)}
 button:disabled {cursor:default}
 svg:not(#lines) {width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
@@ -70,7 +70,8 @@ dialog[open] {animation:reveal .18s ease-out}
 @keyframes reveal {from{opacity:0;transform:translateY(5px)}}
 dialog::backdrop {background:transparent}
 #options {inset:var(--top) var(--side) auto auto;margin:0;padding:6px 10px;width:164px;border-radius:20px}
-#options button:not(.dismiss) {justify-content:flex-start;padding-left:10px;gap:10px;font-size:14px;width:100%}
+#options a {text-decoration:none}
+#options button:not(.dismiss),#options a {justify-content:flex-start;padding-left:10px;gap:10px;font-size:14px;width:100%}
 #options #zoom {width:calc(100% - 42px)}
 #options .dismiss {position:absolute;top:5px;right:5px}
 #options #restart {color:#ad442d}
@@ -99,7 +100,7 @@ h1,p {margin:0;font-size:18px;font-weight:710}
 .actions .dismiss {min-width:34%}
 @media (hover:hover) {
   .available:hover .ring {opacity:.55}
-  button:not(:disabled,.primary,#menu):hover {background:#e9efe5}
+  button:not(:disabled,.primary,#menu):hover,#options a:hover {background:#e9efe5}
   .primary:hover:enabled,#menu:hover {filter:brightness(.96)}
 }
 @media (min-width:700px) {
