@@ -1,0 +1,416 @@
+{
+  "deadline-equal": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    "state": {
+      "node": 1,
+      "used": 5,
+      "money": 0,
+      "stamina": 0,
+      "usedModeMask": 4,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "terminal": {
+      "status": "success"
+    }
+  },
+  "deadline-late": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": "시간 부족"
+    },
+    "state": null,
+    "terminal": null
+  },
+  "money-short": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": "자금 부족"
+    },
+    "state": null,
+    "terminal": null
+  },
+  "stamina-short": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": "체력 부족"
+    },
+    "state": null,
+    "terminal": null
+  },
+  "transfer-last-minute": {
+    "quote": {
+      "raw": 5,
+      "time": 8,
+      "cost": 0,
+      "stamina": 1,
+      "transfer": true,
+      "rem": 30,
+      "effects": [
+        "환승 +3"
+      ],
+      "invalid": null
+    },
+    "state": {
+      "node": 1,
+      "used": 8,
+      "money": 0,
+      "stamina": 99,
+      "usedModeMask": 4,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "terminal": {
+      "status": "playing"
+    }
+  },
+  "transfer-expired": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": "자금 부족"
+    },
+    "state": null,
+    "terminal": null
+  },
+  "transfer-walk-expiry": {
+    "quote": {
+      "raw": 10,
+      "time": 10,
+      "cost": 0,
+      "stamina": 10,
+      "transfer": false,
+      "rem": 0,
+      "effects": [],
+      "invalid": null
+    },
+    "state": {
+      "node": 1,
+      "used": 10,
+      "money": 4200,
+      "stamina": 90,
+      "usedModeMask": 1,
+      "rem": 0,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "terminal": {
+      "status": "playing"
+    }
+  },
+  "missed-via": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    "state": {
+      "node": 1,
+      "used": 5,
+      "money": 2650,
+      "stamina": 99,
+      "usedModeMask": 4,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "terminal": {
+      "status": "failed",
+      "code": "NO_MOVES",
+      "reason": "시간 부족 · 필수 경유 미완료"
+    }
+  },
+  "visited-via": {
+    "quote": {
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    "state": {
+      "node": 1,
+      "used": 5,
+      "money": 2650,
+      "stamina": 99,
+      "usedModeMask": 4,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": true,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "terminal": {
+      "status": "success"
+    }
+  },
+  "secret-locked": {
+    "quote": {
+      "invalid": "스위치 경유 필요"
+    },
+    "state": null,
+    "terminal": null
+  },
+  "secret-crossing": {
+    "status": "PLAYING",
+    "version": 6,
+    "state": {
+      "node": 16,
+      "used": 8,
+      "money": 2200,
+      "stamina": 96,
+      "usedModeMask": 5,
+      "rem": 27,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "secretUsed": true,
+    "serviceLog": [],
+    "rescue": {
+      "available": false,
+      "used": false,
+      "earnedAt": null,
+      "usedAt": null
+    },
+    "lastRescue": null,
+    "endCode": null
+  },
+  "shop-buy": {
+    "status": "PLAYING",
+    "version": 7,
+    "state": {
+      "node": 16,
+      "used": 8,
+      "money": 1800,
+      "stamina": 100,
+      "usedModeMask": 5,
+      "rem": 27,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": [
+        "shop"
+      ]
+    },
+    "secretUsed": true,
+    "serviceLog": [
+      {
+        "node": 16,
+        "afterMove": 2,
+        "name": "간식",
+        "cost": 400,
+        "time": 0,
+        "healed": 4
+      }
+    ],
+    "rescue": {
+      "available": false,
+      "used": false,
+      "earnedAt": null,
+      "usedAt": null
+    },
+    "lastRescue": null,
+    "endCode": null
+  },
+  "shop-reuse": {
+    "error": "INVALID_INPUT",
+    "status": 400
+  },
+  "rest-use": {
+    "status": "PLAYING",
+    "version": 13,
+    "state": {
+      "node": 3,
+      "used": 22,
+      "money": 2400,
+      "stamina": 100,
+      "usedModeMask": 3,
+      "rem": 20,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": [
+        "rest"
+      ]
+    },
+    "secretUsed": false,
+    "serviceLog": [
+      {
+        "node": 3,
+        "afterMove": 3,
+        "name": "잠깐 휴식",
+        "cost": 0,
+        "time": 4,
+        "healed": 8
+      }
+    ],
+    "rescue": {
+      "available": true,
+      "used": false,
+      "earnedAt": 2,
+      "usedAt": null
+    },
+    "lastRescue": null,
+    "endCode": null
+  },
+  "rest-reuse": {
+    "error": "INVALID_INPUT",
+    "status": 400
+  },
+  "rescue": {
+    "status": "PLAYING",
+    "version": 10,
+    "state": {
+      "node": 14,
+      "used": 0,
+      "money": 3900,
+      "stamina": 100,
+      "rem": 0,
+      "usedModeMask": 0,
+      "lastMode": null,
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "secretUsed": false,
+    "serviceLog": [],
+    "rescue": {
+      "available": false,
+      "used": true,
+      "earnedAt": 2,
+      "usedAt": 3
+    },
+    "lastRescue": {
+      "stage": 3,
+      "reason": "남은 시간과 자원으로는 목적지에 도착할 수 없어요.",
+      "message": "구조권을 사용해 3구간 출발 시점으로 돌아왔어요."
+    },
+    "endCode": null
+  },
+  "rescue-spent": {
+    "status": "FAILED",
+    "version": 11,
+    "state": {
+      "node": 16,
+      "used": 6,
+      "money": 3900,
+      "stamina": 96,
+      "usedModeMask": 1,
+      "rem": 0,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "secretUsed": false,
+    "serviceLog": [],
+    "rescue": {
+      "available": false,
+      "used": true,
+      "earnedAt": 2,
+      "usedAt": 3
+    },
+    "lastRescue": null,
+    "endCode": "NO_PATH"
+  },
+  "gate-before": {
+    "lock": null
+  },
+  "gate-closed": {
+    "lock": "수문 폐쇄"
+  },
+  "solver-exhausted": {
+    "proof": {
+      "exact": false,
+      "reason": "SEARCH_BUDGET_EXCEEDED",
+      "expanded": 0
+    },
+    "terminal": {
+      "status": "playing"
+    }
+  },
+  "solver-impossible": {
+    "proof": {
+      "exact": true,
+      "reason": "NO_PATH",
+      "expanded": 0
+    },
+    "terminal": {
+      "status": "failed",
+      "code": "NO_PATH",
+      "reason": "남은 시간과 자원으로는 목적지에 도착할 수 없어요."
+    }
+  }
+}

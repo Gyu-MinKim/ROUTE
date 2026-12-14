@@ -1,0 +1,1351 @@
+{
+  "canal-000": {
+    "publicSha256": "777e9960b03b0675caecb21083b79ed78e5e0b757f16556bdafeb69318ea5bb2",
+    "normalizedSha256": "672a6abee838fcbf0604b874791130b81d918bc79f273a9df60f4a78dc72180c",
+    "sceneSeed": "db8af28ed1ceb7760ecb1055f65b59cf9e52ebaebd3f4ac178b09cb9c6268f21",
+    "mapSha256": "024eec9a6bf64089e7745c64a7c261af17129b53595ad94ee52add3c20f329bc",
+    "proofSha256": "73cebc4ad65810be54e8530f2c40c04529303541b285975a1e7b5230cbb40a8e",
+    "path": [
+      {
+        "edgeId": 2,
+        "to": 4,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 23,
+        "to": 12,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 14,
+        "to": 13,
+        "mode": "subway"
+      }
+    ],
+    "resources": {
+      "node": 13,
+      "used": 20,
+      "money": 2650,
+      "stamina": 92,
+      "usedModeMask": 5,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 34,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 2,
+          "to": 4,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 23,
+          "to": 12,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 14,
+          "to": 13,
+          "mode": "subway"
+        }
+      ],
+      "resources": {
+        "node": 13,
+        "used": 20,
+        "money": 2650,
+        "stamina": 92,
+        "usedModeMask": 5,
+        "rem": 30,
+        "lastMode": "subway",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": false,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 2,
+          "to": 4,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 6,
+          "to": 6,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 26,
+          "to": 12,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 14,
+          "to": 13,
+          "mode": "subway"
+        }
+      ],
+      "resources": {
+        "node": 13,
+        "used": 21,
+        "money": 2650,
+        "stamina": 83,
+        "usedModeMask": 5,
+        "rem": 30,
+        "lastMode": "subway",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "canal-006": {
+    "publicSha256": "8cfcc0f00174eea56e80518d07ff194a93827b9e41ee6ac8f8378ff4acc3d92d",
+    "normalizedSha256": "5ffb4a18a12a92363f81133f9045e199bab47a6ced6f15e73c2984f8e3630b7e",
+    "sceneSeed": "126cfdc834a43f70036b937957c7653acacb87017f4f6288677abcd98aa15eff",
+    "mapSha256": "434ceaa41bf07004cede24bf841cbfd97cc6482cf66a3700104ab14b0081e485",
+    "proofSha256": "932b814681ec412de5670cc8c3cb1bbe64cf43d14aacdeab6ac49f7fcfbdd005",
+    "path": [
+      {
+        "edgeId": 1,
+        "to": 2,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 10,
+        "to": 6,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 6,
+        "to": 7,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 7,
+      "used": 21,
+      "money": 2650,
+      "stamina": 90,
+      "usedModeMask": 6,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 10,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 10,
+          "to": 6,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 6,
+          "to": 7,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 7,
+        "used": 21,
+        "money": 2650,
+        "stamina": 90,
+        "usedModeMask": 6,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": false,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 4,
+          "to": 0,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 12,
+          "to": 6,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 6,
+          "to": 7,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 7,
+        "used": 24,
+        "money": 2650,
+        "stamina": 83,
+        "usedModeMask": 7,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": true,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "central-039": {
+    "publicSha256": "fdbec5b755ee3226d40e264b292ae5a7787f43287286c0b577fddceae85ecad1",
+    "normalizedSha256": "64cef5fdcdcf70c028d462dfdc76ca3b91b65ad86a9ba251d65cd2b3d5e34e40",
+    "sceneSeed": "aba3d8365c468280dbf00d3556e6c52d1a976dad206f213807fbfe64d5d2bb50",
+    "mapSha256": "473adf509b962919923cf945e72dc79c3ea17f8138cc56c28b5bb0cb261f698b",
+    "proofSha256": "7c6ec2ef19245b50c32c5c9e928ad89ade06c3471474e67f83f189b7dfe63dcc",
+    "path": [
+      {
+        "edgeId": 24,
+        "to": 17,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 18,
+        "to": 16,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 17,
+        "to": 15,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 33,
+        "to": 6,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 4,
+        "to": 7,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 5,
+        "to": 8,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 8,
+      "used": 34,
+      "money": 2650,
+      "stamina": 55,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 59,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 25,
+          "to": 23,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 22,
+          "to": 22,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 21,
+          "to": 21,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 31,
+          "to": 9,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 6,
+          "to": 10,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 7,
+          "to": 11,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 10,
+          "to": 8,
+          "mode": "walk"
+        }
+      ],
+      "resources": {
+        "node": 8,
+        "used": 46,
+        "money": 2700,
+        "stamina": 57,
+        "usedModeMask": 3,
+        "rem": 24,
+        "lastMode": "walk",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": false,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 24,
+          "to": 17,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 18,
+          "to": 16,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 17,
+          "to": 15,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 33,
+          "to": 6,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 4,
+          "to": 7,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 5,
+          "to": 8,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 8,
+        "used": 34,
+        "money": 2650,
+        "stamina": 55,
+        "usedModeMask": 7,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "central-after": {
+    "publicSha256": "20f7fc386c12e970ce7f2572347ec11c54ab0ed49b4ddbb167f1dbe06e5f33e6",
+    "normalizedSha256": "a07887f120729783f43a109103bc621494ec4c963ca2575b449ad5b60c859df5",
+    "sceneSeed": "f913e6bd8eccd3c1df93dd0f78cc6b5275187506e2795cccd4b130e2685c93fa",
+    "mapSha256": "60630ba848a2002bdf751c2d74950582666594e54b45ebc096804e11e9386006",
+    "proofSha256": "6eaa4a3b9aaa0379d0c2771b73281b3d7f8e7bb10571cc46d6835d163a1a0b34",
+    "path": [
+      {
+        "edgeId": 29,
+        "to": 16,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 17,
+        "to": 17,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 17,
+      "used": 16,
+      "money": 2200,
+      "stamina": 94,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 7
+  },
+  "central-before": {
+    "publicSha256": "b60936e8f820cf52650caae579a53d50a21d716d384f416e718368d28eccd0df",
+    "normalizedSha256": "65c7bc2155ae5893736305a67435e3943e85d308145bcf35c503cd626ccb58b1",
+    "sceneSeed": "f913e6bd8eccd3c1df93dd0f78cc6b5275187506e2795cccd4b130e2685c93fa",
+    "mapSha256": "94e7abcac6e5bf40811c1ebba38d05c6b024907743eb1b3bd1649506cd6a828f",
+    "proofSha256": "025364b01cb102c35cb58094c015670d7086accebc041fdc249dd37316e0cfce",
+    "path": [
+      {
+        "edgeId": 5,
+        "to": 8,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 29,
+        "to": 16,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 17,
+        "to": 17,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 17,
+      "used": 16,
+      "money": 2200,
+      "stamina": 94,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 8
+  },
+  "central-rescue-after": {
+    "publicSha256": "ae689f30bef603e7187088283114c99d7f567b0b8b4f44aac447a02af2189c9f",
+    "normalizedSha256": "106332135666c1209d110ae0838ae9c50ff039af34705c8a4f3bd1ad3f6e4fbe",
+    "sceneSeed": "648a54c6688b197734482ce761e3412e32a700d09764f88194a1e29c7c3c87d3",
+    "mapSha256": "729db642333cf303eb6620f44fc34948e684821236f83295bd326f7e4c28dfa1",
+    "proofSha256": "6f910589bad7ca50cff2c63aa578c1dcb5f55268ac70f201023a35a8d8e965fc",
+    "path": [
+      {
+        "edgeId": 16,
+        "to": 13,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 27,
+        "to": 2,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 1,
+        "to": 3,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 2,
+        "to": 4,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 4,
+      "used": 24,
+      "money": 2400,
+      "stamina": 88,
+      "usedModeMask": 3,
+      "rem": 18,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 18
+  },
+  "central-rescue-before": {
+    "publicSha256": "03b5d02109269f9b7ddeac54df43740f7f8ba0759bcb74fd937d26d973cb9c23",
+    "normalizedSha256": "167f881dd045ebcebba39b801b65100ad312444a21853f2af6ffdd6a43c1264a",
+    "sceneSeed": "648a54c6688b197734482ce761e3412e32a700d09764f88194a1e29c7c3c87d3",
+    "mapSha256": "729db642333cf303eb6620f44fc34948e684821236f83295bd326f7e4c28dfa1",
+    "proofSha256": "6f910589bad7ca50cff2c63aa578c1dcb5f55268ac70f201023a35a8d8e965fc",
+    "path": [
+      {
+        "edgeId": 16,
+        "to": 13,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 27,
+        "to": 2,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 1,
+        "to": 3,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 2,
+        "to": 4,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 4,
+      "used": 24,
+      "money": 2400,
+      "stamina": 88,
+      "usedModeMask": 3,
+      "rem": 18,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 18
+  },
+  "central-rest-after": {
+    "publicSha256": "e39b12823fb12a2da646034c232c230f35eee039f2eaa99cc717ca4da534f53d",
+    "normalizedSha256": "4c8333716174f59d7046a29657c51f95bdee16e857d7ec07f70e4d327551d10c",
+    "sceneSeed": "648a54c6688b197734482ce761e3412e32a700d09764f88194a1e29c7c3c87d3",
+    "mapSha256": "729db642333cf303eb6620f44fc34948e684821236f83295bd326f7e4c28dfa1",
+    "proofSha256": "3f93bc9f5643abfa13cc9c19f6042b3521e76ff4ba4971fbe7458230f19dc9ff",
+    "path": [
+      {
+        "edgeId": 2,
+        "to": 4,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 4,
+      "used": 28,
+      "money": 2400,
+      "stamina": 96,
+      "usedModeMask": 3,
+      "rem": 14,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": [
+        "rest"
+      ]
+    },
+    "expanded": 2
+  },
+  "central-rest-before": {
+    "publicSha256": "10908576d37ccfd23060049e23e6a48d3246c9b9c82d008b01c5640638604a8e",
+    "normalizedSha256": "29ac0cc8c6006627f5d19d31a20260c3ad7703b3b02c5c1585e0f391673518c0",
+    "sceneSeed": "648a54c6688b197734482ce761e3412e32a700d09764f88194a1e29c7c3c87d3",
+    "mapSha256": "729db642333cf303eb6620f44fc34948e684821236f83295bd326f7e4c28dfa1",
+    "proofSha256": "8d3665ee922b3d1dd3feed3fae577e883f941783d9733344f1555d9b1e5db832",
+    "path": [
+      {
+        "edgeId": 2,
+        "to": 4,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 4,
+      "used": 24,
+      "money": 2400,
+      "stamina": 88,
+      "usedModeMask": 3,
+      "rem": 18,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 2
+  },
+  "central-shop-after": {
+    "publicSha256": "40efee35b6462ee5bb70fc9fbefebd32f6efb5d33d4acdb2ad84ad1e8adb8c40",
+    "normalizedSha256": "62cb751e5b2add08fa03978141e19464eae29b04e18ae44f546901fe8e1a094b",
+    "sceneSeed": "f913e6bd8eccd3c1df93dd0f78cc6b5275187506e2795cccd4b130e2685c93fa",
+    "mapSha256": "60630ba848a2002bdf751c2d74950582666594e54b45ebc096804e11e9386006",
+    "proofSha256": "10a3a9c941667c0e71d908a8b29068c51b5c696b618be567f70c7d4f8ef53d9a",
+    "path": [
+      {
+        "edgeId": 17,
+        "to": 17,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 17,
+      "used": 16,
+      "money": 1800,
+      "stamina": 98,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": [
+        "shop"
+      ]
+    },
+    "expanded": 2
+  },
+  "central-shop-before": {
+    "publicSha256": "37db65919bf5f6c35c6c84bd85adce3917bdd8b582dd3c34d1d013de9ccdd1a8",
+    "normalizedSha256": "514a4fd7270e4c93c0796e4d86178e97f36464db12bc7dfc4a29a7e48b498591",
+    "sceneSeed": "f913e6bd8eccd3c1df93dd0f78cc6b5275187506e2795cccd4b130e2685c93fa",
+    "mapSha256": "60630ba848a2002bdf751c2d74950582666594e54b45ebc096804e11e9386006",
+    "proofSha256": "87045a0316d011ce4cce82a69adec252d7fed9dd07726857a7dfbf5b5957af49",
+    "path": [
+      {
+        "edgeId": 17,
+        "to": 17,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 17,
+      "used": 16,
+      "money": 2200,
+      "stamina": 94,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 6
+  },
+  "industrial-000": {
+    "publicSha256": "68c9ed751560fc74a40bbcd8099335a58dc597fb9c447cf648bd1764c7ea7991",
+    "normalizedSha256": "5d714d9452d24a87269a780e26436b95dfa464bb4e51d4ceb1185d1d9da8b7cd",
+    "sceneSeed": "a194210a34c9a561cd73c1f7042ed22dc4892403a0f20bd8f032c2f8c183fd0f",
+    "mapSha256": "429878bae3487c5a9d0521b3fb510cbd8548f0e2dd55664c54e53335cce5c6fc",
+    "proofSha256": "d2ce7fe285ea6d4138c2c49de43e6e08f3b494a96da0a926463e8b275ff79eaf",
+    "path": [
+      {
+        "edgeId": 6,
+        "to": 9,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 31,
+        "to": 17,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 26,
+        "to": 21,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 21,
+      "used": 15,
+      "money": 2700,
+      "stamina": 87,
+      "usedModeMask": 3,
+      "rem": 19,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 4,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 6,
+          "to": 9,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 29,
+          "to": 20,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 21,
+          "to": 21,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 21,
+        "used": 21,
+        "money": 2700,
+        "stamina": 94,
+        "usedModeMask": 6,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 6,
+          "to": 9,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 31,
+          "to": 17,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 26,
+          "to": 21,
+          "mode": "walk"
+        }
+      ],
+      "resources": {
+        "node": 21,
+        "used": 15,
+        "money": 2700,
+        "stamina": 87,
+        "usedModeMask": 3,
+        "rem": 19,
+        "lastMode": "walk",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "intro": {
+    "publicSha256": "e2604091c979cdcda55d0423f900e32e236ade776bedf66bd8351b591b92c9ad",
+    "normalizedSha256": "d028c4cc498f0af3ecee2c8626892cf478e34b9d9981477de6e87516de1489e1",
+    "sceneSeed": "5e6df83fcc01c1c6bd98dc99ac028522d61ec4f195878f99c9f95bfd58e1e006",
+    "mapSha256": "08dfc80fb1771f4643c010ca1ca2d78faac53f428c52c6c6bc38cd44ecdf0295",
+    "proofSha256": "ec3ca7e7ca75552dc6e8704d987032b70e9d867a9699bb116c2dfeb0d28037b4",
+    "path": [
+      {
+        "edgeId": 0,
+        "to": 1,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 1,
+        "to": 2,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 2,
+        "to": 3,
+        "mode": "subway"
+      }
+    ],
+    "resources": {
+      "node": 3,
+      "used": 21,
+      "money": 2650,
+      "stamina": 97,
+      "usedModeMask": 4,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 10
+  },
+  "mountain-000": {
+    "publicSha256": "dc0f16427223ba3d6a309b61513f67454d2442ca94a87302e23b83a89c6ccf4c",
+    "normalizedSha256": "f34e13c02d2118f08255800c754323d47751ebab7136236635682d39269df01f",
+    "sceneSeed": "e3ca2005725d89200b1639582c29d02b2d235c89bd7c5c743ca1763c44715b6a",
+    "mapSha256": "f151d2ee2411322b7a109d462d63526ec7102a45b5d263fe4b6947ef3330077b",
+    "proofSha256": "6f55bcd24f4df72f8d36298b9439ff254146be4365d5b21d7cc9fdc5726ca592",
+    "path": [
+      {
+        "edgeId": 9,
+        "to": 8,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 17,
+        "to": 2,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 1,
+        "to": 3,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 3,
+      "used": 19,
+      "money": 2700,
+      "stamina": 95,
+      "usedModeMask": 6,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 20,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 9,
+          "to": 8,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 17,
+          "to": 2,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 1,
+          "to": 3,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 3,
+        "used": 19,
+        "money": 2700,
+        "stamina": 95,
+        "usedModeMask": 6,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": false,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 11,
+          "to": 7,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 8,
+          "to": 6,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 19,
+          "to": 2,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 1,
+          "to": 3,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 3,
+        "used": 19,
+        "money": 2700,
+        "stamina": 84,
+        "usedModeMask": 3,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "moved": {
+    "publicSha256": "7d5d4e0ce0224ae5ee0922b6a3c507f2885a34f77d0d0e71c0ea26aa48207036",
+    "normalizedSha256": "b395f337135264d5c7506f3ae693af7e90cf8441ba9089bc926f5cf68f50dfe7",
+    "sceneSeed": "5e6df83fcc01c1c6bd98dc99ac028522d61ec4f195878f99c9f95bfd58e1e006",
+    "mapSha256": "08dfc80fb1771f4643c010ca1ca2d78faac53f428c52c6c6bc38cd44ecdf0295",
+    "proofSha256": "24060bb30af5df40300b954d623e4d1b9287a9e7765be1839cb7727ae7e98d93",
+    "path": [
+      {
+        "edgeId": 1,
+        "to": 2,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 2,
+        "to": 3,
+        "mode": "subway"
+      }
+    ],
+    "resources": {
+      "node": 3,
+      "used": 23,
+      "money": 2650,
+      "stamina": 88,
+      "usedModeMask": 5,
+      "rem": 30,
+      "lastMode": "subway",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 4
+  },
+  "underground-000": {
+    "publicSha256": "c8a67fb9aa499c5e90cc6547464c463e64dd0537d36f86748e0b710904325975",
+    "normalizedSha256": "73d7b5fa87421d87bd42bb61e2559177b31eb2af6517441e7ef4342ec2ddd00a",
+    "sceneSeed": "c1a168db04b49fadc3b4df2fe661b4edd48f18d0fadac87a70977d67d7a13885",
+    "mapSha256": "14c1570b4e096c2a5a1c7c61d697c637e6a7cac0c13f0ac345f1c046bd6a6705",
+    "proofSha256": "d4c9dcaa1fd9adbd3df28c4b8820d37728ad9987db56748eec3ae382933a3f7e",
+    "path": [
+      {
+        "edgeId": 18,
+        "to": 18,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 28,
+        "to": 9,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 6,
+        "to": 10,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 7,
+        "to": 11,
+        "mode": "walk"
+      }
+    ],
+    "resources": {
+      "node": 11,
+      "used": 26,
+      "money": 2650,
+      "stamina": 77,
+      "usedModeMask": 5,
+      "rem": 8,
+      "lastMode": "walk",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 33,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 18,
+          "to": 18,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 28,
+          "to": 9,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 6,
+          "to": 10,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 7,
+          "to": 11,
+          "mode": "walk"
+        }
+      ],
+      "resources": {
+        "node": 11,
+        "used": 26,
+        "money": 2650,
+        "stamina": 77,
+        "usedModeMask": 5,
+        "rem": 8,
+        "lastMode": "walk",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 18,
+          "to": 18,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 29,
+          "to": 6,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 10,
+          "to": 9,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 6,
+          "to": 10,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 7,
+          "to": 11,
+          "mode": "walk"
+        }
+      ],
+      "resources": {
+        "node": 11,
+        "used": 30,
+        "money": 2650,
+        "stamina": 73,
+        "usedModeMask": 5,
+        "rem": 4,
+        "lastMode": "walk",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "waterfront-000": {
+    "publicSha256": "f57cb525b068a115a3f1c69fe3d55e7bf8e1f9a7a8929c3d38547e40726dccf3",
+    "normalizedSha256": "6e00651caa41eac654fadc4bb038d033c9ba89a7330ef77aa2cd638ee2010c94",
+    "sceneSeed": "60307c97d3cd5a26cbd597b5d1fba196b2fa05fa7c7bc4807aa87e67918646c1",
+    "mapSha256": "6eec771a0abe1ad58ba7776d8f300788b693b7de9bf59c1de69d8b07407fadd7",
+    "proofSha256": "18f7e833e12471938ab6a0718208df8f2f45958efd9815aae33368be216e9f33",
+    "path": [
+      {
+        "edgeId": 16,
+        "to": 12,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 15,
+        "to": 11,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 30,
+        "to": 0,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 0,
+        "to": 1,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 1,
+        "to": 2,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 2,
+      "used": 35,
+      "money": 2700,
+      "stamina": 80,
+      "usedModeMask": 3,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": false,
+      "secretTaken": false,
+      "usedServices": []
+    },
+    "expanded": 81,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 16,
+          "to": 12,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 15,
+          "to": 11,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 30,
+          "to": 0,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 0,
+          "to": 1,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 2,
+        "used": 35,
+        "money": 2700,
+        "stamina": 80,
+        "usedModeMask": 3,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": false,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 16,
+          "to": 12,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 15,
+          "to": 11,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 22,
+          "to": 14,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 32,
+          "to": 0,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 0,
+          "to": 1,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 2,
+        "used": 37,
+        "money": 2700,
+        "stamina": 71,
+        "usedModeMask": 3,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  },
+  "waterfront-001": {
+    "publicSha256": "ddd15974e43041d27bba22f10ee8c28a7ec2d82b800e46a449ee2602c0b0a44e",
+    "normalizedSha256": "06dd3ad132e165f26aeebf423fd5f5fd30d4b8878a465d2237025fb68f6961ea",
+    "sceneSeed": "244d9eecbce495fd8a26bc4957f3568389fcec27660cf6db1c344cb35288fe9f",
+    "mapSha256": "ffd02bdb3f58b285b362730fcf593620e9025c82bdfed05455d652040cba8b67",
+    "proofSha256": "e675ca3be1ff317a510421414b8f6cce1303d6b249f5b94b8f2d67574d98ae0c",
+    "path": [
+      {
+        "edgeId": 1,
+        "to": 2,
+        "mode": "subway"
+      },
+      {
+        "edgeId": 20,
+        "to": 12,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 14,
+        "to": 9,
+        "mode": "walk"
+      },
+      {
+        "edgeId": 10,
+        "to": 10,
+        "mode": "bus"
+      },
+      {
+        "edgeId": 11,
+        "to": 11,
+        "mode": "bus"
+      }
+    ],
+    "resources": {
+      "node": 11,
+      "used": 29,
+      "money": 2650,
+      "stamina": 85,
+      "usedModeMask": 7,
+      "rem": 30,
+      "lastMode": "bus",
+      "viaVisited": false,
+      "optionalVisited": false,
+      "secretOpen": true,
+      "secretTaken": true,
+      "usedServices": []
+    },
+    "expanded": 20,
+    "ordinary": {
+      "path": [
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 4,
+          "to": 4,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 19,
+          "to": 12,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 12,
+          "to": 13,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 18,
+          "to": 10,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 11,
+          "to": 11,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 11,
+        "used": 40,
+        "money": 2650,
+        "stamina": 87,
+        "usedModeMask": 7,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": false,
+        "usedServices": []
+      }
+    },
+    "secret": {
+      "path": [
+        {
+          "edgeId": 1,
+          "to": 2,
+          "mode": "subway"
+        },
+        {
+          "edgeId": 20,
+          "to": 12,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 14,
+          "to": 9,
+          "mode": "walk"
+        },
+        {
+          "edgeId": 10,
+          "to": 10,
+          "mode": "bus"
+        },
+        {
+          "edgeId": 11,
+          "to": 11,
+          "mode": "bus"
+        }
+      ],
+      "resources": {
+        "node": 11,
+        "used": 29,
+        "money": 2650,
+        "stamina": 85,
+        "usedModeMask": 7,
+        "rem": 30,
+        "lastMode": "bus",
+        "viaVisited": false,
+        "optionalVisited": false,
+        "secretOpen": true,
+        "secretTaken": true,
+        "usedServices": []
+      }
+    }
+  }
+}

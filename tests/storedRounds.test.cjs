@@ -111,6 +111,21 @@ test('stored maps complete levels 1 through 15 without a key or live request', a
   assert.deepEqual(await start(1), { status: 503, body: { error: 'verified_data_missing' } });
   write([]);
   assert.deepEqual(await start(9), { status: 422, body: { error: 'verified_level_data_missing' } });
+  const endless = round => api('/api/simulate/start', {mode:'endless',round});
+  const stored = n => ({ ...mapFor(1), mode:'endless', round:n });
+  write([mapFor(1)]);
+  assert.equal((await endless(31)).body.error,'verified_level_data_missing');
+  const earlier = stored(28);
+  earlier.edges[0].forward.walk = {...mockWalk,seconds:480};
+  write([stored(30),mapFor(1),earlier]);
+  assert.equal((await endless(29)).body.error,'verified_level_data_missing');
+  for (const [round,minutes] of [[30,5],[31,8],[32,5],[33,8]]) {
+    const opened = await endless(round);
+    assert.equal(opened.status,200);
+    assert.equal(opened.body.round,round);
+    assert.equal(opened.body.quotes['1:walk'].time,minutes);
+    assert.equal(opened.body.resources,E.roundParams(round).resources);
+  }
   const broken = mapFor(9);
   broken.edges[0].stationPath = [spine[0], spine[3], spine[1]];
   write([broken]);
@@ -158,6 +173,22 @@ test('stored maps complete levels 1 through 15 without a key or live request', a
     if (scenario.errand) assert.equal(result.errandDone, true);
     if (id === 13) assert.equal(sawShutdown, true);
     assert.deepEqual(result.optimal, solved.opt);
+    const cheap = result.cheapest;
+    assert.ok(cheap.cost <= solved.opt.cost && cheap.time <= initial.limit);
+    if (cheap.cost === solved.opt.cost) assert.deepEqual(cheap, solved.opt);
+    const retry = await api('/api/simulate/retry', { sessionId: initial.sessionId });
+    assert.equal(retry.status, 200);
+    state = retry.body;
+    for (const { to, mode, time, cost, stamina } of cheap.steps) {
+      const q = state.quotes[to + ':' + mode];
+      assert.deepEqual([q.time, q.cost, q.stam], [time, cost, stamina]);
+      const moved = await api('/api/simulate/step', { sessionId: state.sessionId, to, mode });
+      assert.equal(moved.status, 200);
+      ({ state, result } = moved.body);
+    }
+    assert.equal(result.status, 'success');
+    assert.deepEqual([result.usedTime, result.usedRes], [cheap.time, cheap.cost]);
+    if (scenario.errand) assert.equal(result.errandDone, true);
   }
   assert.equal(requests, 0);
 });

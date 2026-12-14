@@ -1,0 +1,252 @@
+[
+  {
+    "id": "deadline-equal",
+    "base": "intro",
+    "kind": "quote",
+    "context": {
+      "dest": 1,
+      "limit": 5
+    },
+    "state": {
+      "money": 1550,
+      "stamina": 1
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "deadline-late",
+    "base": "intro",
+    "kind": "quote",
+    "context": {
+      "dest": 1,
+      "limit": 4
+    },
+    "state": {},
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "money-short",
+    "base": "intro",
+    "kind": "quote",
+    "context": {},
+    "state": {
+      "money": 1549
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "stamina-short",
+    "base": "intro",
+    "kind": "quote",
+    "context": {},
+    "state": {
+      "stamina": 0
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "transfer-last-minute",
+    "base": "intro",
+    "kind": "quote",
+    "context": {},
+    "state": {
+      "money": 0,
+      "rem": 1,
+      "lastMode": "bus"
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "transfer-expired",
+    "base": "intro",
+    "kind": "quote",
+    "context": {},
+    "state": {
+      "money": 0,
+      "rem": 0,
+      "lastMode": "bus"
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "transfer-walk-expiry",
+    "base": "intro",
+    "kind": "quote",
+    "context": {},
+    "state": {
+      "rem": 10,
+      "lastMode": "bus"
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "walk"
+    }
+  },
+  {
+    "id": "missed-via",
+    "base": "intro",
+    "kind": "quote",
+    "context": {
+      "dest": 1,
+      "limit": 5,
+      "mandatoryVia": 5
+    },
+    "state": {},
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "visited-via",
+    "base": "intro",
+    "kind": "quote",
+    "context": {
+      "dest": 1,
+      "limit": 5,
+      "mandatoryVia": 5
+    },
+    "state": {
+      "viaVisited": true
+    },
+    "action": {
+      "edgeId": 0,
+      "to": 1,
+      "mode": "subway"
+    }
+  },
+  {
+    "id": "secret-locked",
+    "base": "central-after",
+    "kind": "quote",
+    "state": {
+      "secretOpen": false
+    },
+    "action": {
+      "edgeId": 29,
+      "to": 16,
+      "mode": "walk"
+    }
+  },
+  {
+    "id": "secret-crossing",
+    "base": "central-after",
+    "kind": "move",
+    "action": {
+      "edgeId": 29,
+      "to": 16,
+      "mode": "walk"
+    }
+  },
+  {
+    "id": "shop-buy",
+    "base": "central-shop-before",
+    "kind": "service",
+    "action": {
+      "offerId": "shop/snack"
+    }
+  },
+  {
+    "id": "shop-reuse",
+    "base": "central-shop-after",
+    "kind": "service",
+    "action": {
+      "offerId": "shop/meal"
+    }
+  },
+  {
+    "id": "rest-use",
+    "base": "central-rest-before",
+    "kind": "service",
+    "action": {
+      "offerId": "rest/break"
+    }
+  },
+  {
+    "id": "rest-reuse",
+    "base": "central-rest-after",
+    "kind": "service",
+    "action": {
+      "offerId": "rest/break"
+    }
+  },
+  {
+    "id": "rescue",
+    "base": "central-rescue-before",
+    "kind": "move",
+    "action": {
+      "edgeId": 20,
+      "to": 16,
+      "mode": "walk"
+    }
+  },
+  {
+    "id": "rescue-spent",
+    "base": "central-rescue-after",
+    "kind": "move",
+    "action": {
+      "edgeId": 20,
+      "to": 16,
+      "mode": "walk"
+    }
+  },
+  {
+    "id": "gate-before",
+    "base": "canal-000",
+    "kind": "lock",
+    "state": {
+      "used": 12
+    },
+    "edgeId": 24
+  },
+  {
+    "id": "gate-closed",
+    "base": "canal-000",
+    "kind": "lock",
+    "state": {
+      "used": 13
+    },
+    "edgeId": 24
+  },
+  {
+    "id": "solver-exhausted",
+    "base": "intro",
+    "kind": "solve",
+    "maxStates": 0
+  },
+  {
+    "id": "solver-impossible",
+    "base": "intro",
+    "kind": "solve",
+    "context": {
+      "limit": 6
+    },
+    "maxStates": 4096
+  }
+]

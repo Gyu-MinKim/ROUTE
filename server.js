@@ -5,7 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 const E = require('./lib/engine');
 const { generateFeedback } = require('./lib/llm');
-const { feedbackResult, basicFeedback } = require('./lib/feedbackResult');
+const { feedbackResult, basicFeedback, failureSummary } = require('./lib/feedbackResult');
+const { newGuidance, review } = require('./lib/roundReview');
 const { logCoach } = require('./lib/coachLog');
 const { network: subwayNetwork } = require('./lib/subwayNetwork');
 const F = require('./lib/farePolicy');
@@ -33,7 +34,48 @@ const sessions = new Map();
 const TTL = 60 * 60 * 1000;
 
 const app = express();
+const infinityEnabled = process.env.ROUTE_INFINITY_ENABLED === '1';
+const dbFile = process.env.ROUTE_DB || process.env.ROUTE_INFINITY_DB ||
+  (process.env.NODE_TEST_CONTEXT ? ':memory:' : path.join(__dirname, 'data', 'infinity.sqlite'));
+const hasSQLite = Boolean(process.getBuiltinModule?.('node:sqlite'));
+if (!hasSQLite && (infinityEnabled || process.env.ROUTE_DB)) throw Error('SQLite requires a Node runtime with node:sqlite');
+const store = hasSQLite ? require('./lib/infinity/store').open(dbFile) : null;
+const classic = store && require('./lib/db/classic').classicStore(store, readHistory, E.cfg.week.length);
+app.locals.store = store;
+const feedbackCache = new Map();
+
+function sessionFor(req, id) {
+  return req.guest ? classic.session(req.guest, id) : sessions.get(id);
+}
+function weekFor(req, id) {
+  return req.guest ? classic.week(req.guest, id) : weeks.get(id);
+}
+function saveWeek(req, week) {
+  if (req.guest) classic.saveWeek(req.guest, week);
+  else weeks.set(week.id, week);
+}
+function saveRound(req, round, changes) {
+  if (req.guest) return classic.saveRound(req.guest, round, changes);
+  if (changes?.result) {
+    if (classic) classic.insertResult(round.id, null, changes.result);
+    else appendHistory(changes.result);
+  }
+  if (changes?.retryId) sessions.delete(changes.retryId);
+  sessions.set(round.id, round);
+}
+if (infinityEnabled) {
+  app.use('/api/infinity', require('./lib/infinity/router').router(store));
+  app.get(['/', '/index.html'], (req, res) => {
+    const home = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8')
+    .replace('<!-- infinity-entry -->', '<a class="btn quiet" href="/infinity.html">INFINITY · 중앙지구 도전 ↗</a>');
+    res.type('html').send(home);
+  });
+}
 app.use(express.json({ limit: '10kb' }));
+if (store) {
+  const { install } = require('./lib/db/api');
+  install(app, { store, classic, infinityEnabled, publicState, weekView, levels: E.cfg.levels });
+}
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Legacy endpoints explicitly report that routing is offline.
@@ -41,7 +83,7 @@ app.get('/api/kakao/status', (req, res) => res.json({ configured: false, source:
 app.get('/api/kakao/transit', (req, res) => res.status(410).json({ error: 'routing_offline' }));
 
 app.get('/api/kakao/weights', async (req, res) => {
-  const s = sessions.get(req.query.sessionId);
+  const s = sessionFor(req, req.query.sessionId);
   if (!s) return res.status(404).json({ error: 'session_not_found' });
   s.touched = Date.now();
   if (req.query.format === 'archive') return res.status(422).json({ error: 'live_session_required' });
@@ -66,11 +108,15 @@ app.get('/api/kakao/weights', async (req, res) => {
 });
 
 // ── 기록 파일: 없거나 깨져도 빈 기록으로 시작 (재시작/초기화 안전) ──
-function readHistory() {
+function readHistory(strict = false) {
   try {
     const h = JSON.parse(fs.readFileSync(HISTORY, 'utf8'));
+    if (!Array.isArray(h) && strict) throw Error('Invalid legacy history');
     return Array.isArray(h) ? h : [];
-  } catch { return []; }
+  } catch (error) {
+    if (strict && error.code !== 'ENOENT') throw error;
+    return [];
+  }
 }
 function appendHistory(rec) {
   try {
@@ -98,10 +144,11 @@ function eventView(s) {
 function publicState(s) {
   const g = s.graph;
   return {
-    sessionId: s.id, mode: s.mode, round: s.round, scenario: s.scenario && {
+    sessionId: s.id, version: s.version, mode: s.mode, round: s.round, scenario: s.scenario && {
       id: s.scenario.id, title: s.scenario.title, text: s.scenario.text, tags: s.scenario.tags,
     },
     levelId: s.levelId || null, goals: s.goals || null,
+    guidance: s.guidance ?? newGuidance(),
     realMapEnabled: Boolean(g.verifiedWeights && g.nodes.every(node => node.stationId)),
     usesSegmentTimes: g.graphSource === 'verified-segments',
     subwayPreview: g.graphSource === 'verified-subway-topology' && !g.verifiedWeights,
@@ -120,7 +167,7 @@ function publicState(s) {
   };
 }
 
-function finish(s, status, reason, blockedBy) {
+function finish(req, s, status, reason, blockedBy) {
   s.status = status;
   const opt = s.opt;
   const eff = status === 'success' ? Math.min(1, opt.time / s.used) : 0;
@@ -137,18 +184,23 @@ function finish(s, status, reason, blockedBy) {
     },
     errandDone: s.errand ? s.errandDone : null,
     story: status !== 'success' ? null : s.errand ? (s.errandDone ? s.errand.done : s.errand.skipped) : null,
-    optimal: opt,
-    hint: E.divergenceHint(s.graph, s.path, opt),
+    ...review(s, status),
   };
   s.result = result;
   s.blockedBy = blockedBy;
-  const w = s.weekId && weeks.get(s.weekId);
+  if (!s.guidance.unlocked) result.reason = failureSummary(s);
+  const w = s.weekId && weekFor(req, s.weekId);
+  if (req.guest && s.weekId && (!w || w.day !== s.scenario.day || w.roundId !== s.id)) {
+    throw Object.assign(Error('week_day_changed'), { status: 409 });
+  }
   if (w && w.day === s.scenario.day) w.pending = { status, left: s.resources - s.spent, errandDone: !!s.errandDone };
-  appendHistory({
+  saveRound(req, s, { week: w, result: {
     at: new Date().toISOString(), mode: s.mode, round: s.round, scenario: s.scenario ? s.scenario.id : null,
     level: s.levelId || null, stars: result.stars,
     status, grade, efficiency: result.efficiency, time: s.used, res: s.spent,
-  });
+    reason, blockedBy, moves: s.path.map(step => step.mode), stamina: s.stamSpent,
+    guidance: s.guidance,
+  }});
   return result;
 }
 
@@ -169,6 +221,7 @@ function blockedMoves(s) {
 
 setInterval(() => {
   const now = Date.now();
+  for (const [k, v] of feedbackCache) if (now - v.touched > TTL) feedbackCache.delete(k);
   for (const [k, v] of sessions) if (now - v.touched > TTL) sessions.delete(k);
   for (const [k, v] of weeks) if (now - v.touched > 6 * TTL) weeks.delete(k);
 }, 10 * 60 * 1000).unref();
@@ -206,7 +259,7 @@ function weekScenario(w, choice) {
 
 function weekView(w) {
   const done = w.day > DAYS.length;
-  const v = { weekId: w.id, day: w.day, savings: w.savings, late: w.late, helped: w.helped, log: w.log, done, today: null, ending: null };
+  const v = { weekId: w.id, version: w.version, pending: Boolean(w.pending), day: w.day, savings: w.savings, late: w.late, helped: w.helped, log: w.log, done, today: null, ending: null };
   if (done) {
     const on = DAYS.length - w.late;
     v.ending = on === DAYS.length ? { title: '🏆 완벽한 일주일', text: '닷새 모두 제시간에 도착했다. 교수님도 얼굴을 기억하기 시작했다.' }
@@ -231,14 +284,16 @@ function weekView(w) {
 
 app.post('/api/week/start', (req, res) => {
   const w = { id: crypto.randomUUID(), day: 1, savings: 0, late: 0, helped: false, umbrella: false, lastLate: false, log: [], pending: null, touched: Date.now() };
-  weeks.set(w.id, w);
+  if (req.guest) classic.startWeek(req.guest,w,req.startRequest);
+  else weeks.set(w.id,w);
   res.json(weekView(w));
 });
 
 // 오늘 결과를 확정하고 다음 날로
 app.post('/api/week/next', (req, res) => {
-  const w = weeks.get((req.body || {}).weekId);
+  const w = weekFor(req, (req.body || {}).weekId);
   if (!w) return res.status(404).json({ error: 'week_not_found' });
+  if (req.guest && classic.checkAction(w, req.body, 'next')) return res.json(weekView(w));
   if (w.day > DAYS.length) return res.json(weekView(w));
   if (!w.pending) return res.status(409).json({ error: 'day_not_finished' });
   const d = DAYS[w.day - 1], p = w.pending, ok = p.status === 'success';
@@ -249,21 +304,24 @@ app.post('/api/week/next', (req, res) => {
   w.lastLate = !ok;
   if (d.errand && ok && p.errandDone) w.helped = true;
   w.log.push({ day: d.day, name: d.name, ok, saved, errand: d.errand ? !!(ok && p.errandDone) : null });
-  w.day += 1; w.pending = null; w.touched = Date.now();
+  w.day += 1; w.pending = null; w.roundId = null; w.touched = Date.now();
+  saveWeek(req, w);
   res.json(weekView(w));
 });
 
 app.get('/api/history', (req, res) => {
-  const h = readHistory();
+  const h = classic ? classic.history() : readHistory();
   res.json({ plays: h.length, clears: h.filter((x) => x.status === 'success').length,
     bestRound: h.reduce((m, x) => (x.mode === 'endless' && x.status === 'success' ? Math.max(m, x.round) : m), 0) });
 });
 
 app.post('/api/simulate/start', async (req, res) => {
-  const { mode = 'endless', scenarioId, levelId } = req.body || {};
-  let round = Number(req.body && req.body.round) || 1;
+  const { mode = 'endless', scenarioId, levelId, hintPolicy = 'immediate' } = req.body || {};
+  if (!['immediate', 'staged'].includes(hintPolicy)) return res.status(400).json({ error: 'invalid_hint_policy' });
+  let { round = 1 } = req.body || {};
+  if (typeof round === 'string' && /^\d+$/.test(round)) round = Number(round);
   if (!['endless', 'campaign', 'level', 'week'].includes(mode)) return res.status(400).json({ error: 'invalid_mode' });
-  if (!Number.isInteger(round) || round < 1 || round > 30) return res.status(400).json({ error: 'invalid_round' });
+  if (!Number.isSafeInteger(round) || round < 1) return res.status(400).json({ error: 'invalid_round' });
   let scenario = null;
   if (mode === 'campaign') {
     scenario = E.cfg.scenarios.find((s) => s.id === scenarioId);
@@ -277,7 +335,7 @@ app.post('/api/simulate/start', async (req, res) => {
   }
   let week = null, weekDraft = null;
   if (mode === 'week') {
-    week = weeks.get((req.body || {}).weekId);
+    week = weekFor(req, (req.body || {}).weekId);
     if (!week) return res.status(404).json({ error: 'week_not_found' });
     if (week.day > E.cfg.week.length) return res.status(409).json({ error: 'week_over' });
     week.touched = Date.now();
@@ -319,29 +377,34 @@ app.post('/api/simulate/start', async (req, res) => {
     goals: mode === 'level' ? E.levelGoals(r.opt, r.limit, r.resources, r.maxStamina, r.persona, r.errand) : null,
     event: r.event, errand: r.errand, weekId: week ? week.id : null,
   };
-  res.json(publicState(openSession(init)));
+  res.json(publicState(openSession(req, init, week, newGuidance(hintPolicy))));
 });
 
 // 맵·출발/도착·자원·제한 시간 등 불변 조건(init)은 그대로, 이동 상태만 새로 시작
-function openSession(init) {
+function openSession(req, init, week, guidance = newGuidance(), retryId) {
   // init은 동일 지도를 재도전할 때 공유되므로, 이미 조회한 가중치도 함께 유지된다.
   if (!init.baseWeights) init.baseWeights = init.graph.verifiedWeights || new Array(init.graph.edges.length).fill(null);
   const s = {
     ...init, init, id: crypto.randomUUID(), cur: init.start, used: 0, spent: 0, stamSpent: 0, rem: 0, path: [], errandDone: false,
-    status: 'active', touched: Date.now(),
+    status: 'active', touched: Date.now(), guidance,
     baseWeights: init.baseWeights,
   };
-  sessions.set(s.id, s);
+  if (req.guest && week) {
+    week.roundId = s.id;
+    week.pending = null;
+  }
+  saveRound(req, s, { week, retryId, request:req.startRequest });
   return s;
 }
 
 // 같은 지도 재도전: 끝난 라운드와 동일한 조건으로 새 세션을 연다
 app.post('/api/simulate/retry', (req, res) => {
-  const s = sessions.get((req.body || {}).sessionId);
+  const s = sessionFor(req, (req.body || {}).sessionId);
   if (!s) return res.status(404).json({ error: 'session_not_found' });
   if (s.status === 'active') return res.status(409).json({ error: 'round_active' });
-  sessions.delete(s.id);
-  res.json(publicState(openSession(s.init)));
+  const week = s.weekId && weekFor(req, s.weekId);
+  if (req.guest && s.weekId && week?.roundId !== s.id) return res.status(409).json({ error: 'week_day_changed' });
+  res.json(publicState(openSession(req, s.init, week, s.guidance, s.id)));
 });
 
 // Limit new generations across sessions. Cached and concurrent reads use no quota.
@@ -355,9 +418,18 @@ app.post('/api/feedback', async (req, res) => {
     return res.status(400).json({ error: 'invalid_session_id' });
 
   const now = Date.now();
-  const s = sessions.get(sessionId);
+  const s = sessionFor(req, sessionId);
   if (!s || now - s.touched > TTL) return res.status(404).json({ error: 'session_not_found' });
   if (!s.result) return res.status(409).json({ error: 'round_active' });
+  // 해금 전에는 생성형 코칭이나 상세 비교가 다음 역과 정답을 드러내지 않게 한다.
+  if (s.guidance?.unlocked === false) {
+    return res.json({ success: true, source: 'fallback', feedback: {
+      evaluation: s.result.reason,
+      comparison: '같은 지도에서 성공하거나 세 번 실패하면 전체 경로를 비교할 수 있어요.',
+      tip: s.result.hint,
+    } });
+  }
+  if (req.guest) s.feedback = feedbackCache.get(s.id)?.promise;
   if (!s.feedback) {
     if (now >= feedbackWindowEnd) {
       feedbackWindowEnd = now + 60_000;
@@ -383,13 +455,16 @@ app.post('/api/feedback', async (req, res) => {
         .catch(fallback);
     }
   }
+  if (req.guest) feedbackCache.set(s.id, { promise: s.feedback, touched: now });
   res.json(await s.feedback);
 });
 
 app.post('/api/simulate/step', (req, res) => {
   const { sessionId, to, mode } = req.body || {};
-  const s = sessions.get(sessionId);
+  const s = sessionFor(req, sessionId);
   if (!s) return res.status(404).json({ error: 'session_not_found' });
+  if (req.guest && classic.checkAction(s, req.body, req.path))
+    return res.json({ state: publicState(s), result: s.result || null, duplicate: true });
   if (s.status !== 'active') return res.status(409).json({ error: 'round_over' });
   // 입력값 검증: 인접 노드 / 존재하는 수단 / 해당 구간에서 가능한 수단 / 자원 충분
   if (!Number.isInteger(to) || !s.graph.nodes[to]) return res.status(400).json({ error: 'invalid_node' });
@@ -412,24 +487,29 @@ app.post('/api/simulate/step', (req, res) => {
   if (s.errand && to === s.errand.node) s.errandDone = true;
 
   let result = null;
-  if (s.used > s.limit) result = finish(s, 'fail', '제한 시간을 초과했어요.');
-  else if (s.cur === s.dest) result = finish(s, 'success', '목적지에 도착!');
+  if (s.used > s.limit) result = finish(req, s, 'fail', '제한 시간을 초과했어요.');
+  else if (s.cur === s.dest) result = finish(req, s, 'success', '목적지에 도착!');
   else {
     const blockedBy = blockedMoves(s);
-    if (blockedBy) result = finish(s, 'fail', '더 이상 이동할 수 없어요. (시간/자원/체력 부족)', blockedBy);
+    if (blockedBy) result = finish(req, s, 'fail', '더 이상 이동할 수 없어요. (시간/자원/체력 부족)', blockedBy);
   }
+  if (!result) saveRound(req, s);
   res.json({ state: publicState(s), result });
 });
 
 app.post('/api/simulate/giveup', (req, res) => {
-  const s = sessions.get((req.body || {}).sessionId);
+  const s = sessionFor(req, (req.body || {}).sessionId);
   if (!s) return res.status(404).json({ error: 'session_not_found' });
+  if (req.guest && classic.checkAction(s, req.body, req.path))
+    return res.json({ state: publicState(s), result: s.result || null, duplicate: true });
   if (s.status !== 'active') return res.status(409).json({ error: 'round_over' });
-  const result = finish(s, 'fail', '포기했어요.');
+  const result = finish(req, s, 'fail', '포기했어요.');
   res.json({ state: publicState(s), result });
 });
 
 app.use((err, req, res, next) => { // eslint-disable-line
+  if ([409,429].includes(err.status) || err.message === 'invalid_action_id') return res.status(err.status).json({ error: err.message });
+  if (err.errcode != null) return res.status(503).json({ error: 'storage_unavailable' });
   console.error(err);
   res.status(500).json({ error: 'server_error' });
 });
