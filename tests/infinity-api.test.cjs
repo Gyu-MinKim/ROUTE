@@ -40,6 +40,11 @@ async function setup(t,build,defaultVersion,fixedSeed) {
   return {api,request,get db(){return store.db;},restart:async()=>{await close();await boot();}};
 }
 const action=(expectedVersion,data={})=>({expectedVersion,actionId:id(),...data});
+const openingStep=i=>[
+  {edgeId:5,to:4,mode:'subway'},
+  {edgeId:11,to:0,mode:'bus'},
+  {edgeId:0,to:1,mode:'subway'}
+][i];
 const rail=i=>({edgeId:i,to:i+1,mode:'subway'});
 dbTest('ownership, strict schema, origin, phase, race and idempotency',async t=>{
   const {api,request}=await setup(t);
@@ -53,21 +58,21 @@ dbTest('ownership, strict schema, origin, phase, race and idempotency',async t=>
   assert.equal((await api('runs',{startRequestId:id()})).runId,r.runId);
   const other=(await request('bootstrap')).header.split(';')[0];
   await api(p,null,404,other);
-  await api(p+'/move',action(0,rail(0)),404,other);
+  await api(p+'/move',action(0,openingStep(0)),404,other);
   await api(p+'/retire',action(0),409);
-  for (const extra of [{money:1},{stamina:1},{traits:[]},{stage:5}]) await api(p+'/move',action(0,{...rail(0),...extra}),400);
-  await api(p+'/move',action(0,rail(1)),400);
-  const first=action(0,rail(0));
+  for (const extra of [{money:1},{stamina:1},{traits:[]},{stage:5}]) await api(p+'/move',action(0,{...openingStep(0),...extra}),400);
+  await api(p+'/move',action(0,openingStep(1)),400);
+  const first=action(0,openingStep(0));
   const moved=await api(p+'/move',first);
   assert.equal(moved.resources.money,2650);
   assert.equal((await api(p+'/move',first)).duplicate,true);
   assert.equal((await api(p+'/move',{...first,mode:'walk'},409)).error,'ACTION_ID_CONFLICT');
-  const race=await Promise.allSettled([1,2].map(()=>api(p+'/move',action(1,rail(1)))));
+  const race=await Promise.allSettled([1,2].map(()=>api(p+'/move',action(1,openingStep(1)))));
   assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
   assert.match(race.find(x=>x.reason).reason.message,/STALE_VERSION/);
   assert.equal((await api(p)).version,2);
   await api(p+'/abandon',action(2));
-  await api(p+'/move',action(3,rail(2)),409);
+  await api(p+'/move',action(3,openingStep(2)),409);
   assert.equal((await api('history')).history[0].status,'ABANDONED');
   assert.equal((await api('runs',body)).status,'ABANDONED');
 });
@@ -210,7 +215,7 @@ dbTest('20 concurrent independent guest saves, repeated actions and closeout',as
     const {data}=await request('runs',{startRequestId:id()},200,cookie);
     const path='runs/'+data.runId;
     for(let i=0;i<3;i++) {
-      const body=action(i,rail(i));
+      const body=action(i,openingStep(i));
       const results=await Promise.all([1,2].map(()=>request(path+'/move',body,200,cookie)));
       assert.equal(results.filter(x=>x.data.duplicate).length,1);
     }
@@ -227,14 +232,14 @@ dbTest('완주 불가능한 이동은 한 번만 실패 처리되고 재시작 �
   const {api}=h;
   const opened=await api('runs',{startRequestId:id()});
   const path='runs/'+opened.runId;
-  const walk=to=>({edgeId:0,to,mode:'walk'});
-  const out=await api(path+'/move',action(0,walk(1)));
+  const walk=to=>({edgeId:5,to,mode:'walk'});
+  const out=await api(path+'/move',action(0,walk(4)));
   assert.equal(out.status,'PLAYING');
-  const back=action(out.version,walk(0));
+  const back=action(out.version,walk(5));
   const end=await api(path+'/move',back);
   assert.equal(end.status,'FAILED');
   assert.equal(end.endCode,'NO_PATH');
-  assert.equal(end.resources.used,20);
+  assert.equal(end.resources.used,22);
   assert.equal(end.path.length,2);
   assert.equal(end.completedStages,0);
   assert.deepEqual(end.moves,[]);
@@ -246,7 +251,7 @@ dbTest('완주 불가능한 이동은 한 번만 실패 처리되고 재시작 �
   assert.equal(record.endCode,'NO_PATH');
   const duplicate=await api(path+'/move',back);
   assert.deepEqual(duplicate,{...end,duplicate:true});
-  for (const [type,fields] of [['move',walk(1)],['reward',{rewardId:'CASH'}],['abandon',{}],['retire',{}]]) {
+  for (const [type,fields] of [['move',walk(4)],['reward',{rewardId:'CASH'}],['abandon',{}],['retire',{}]]) {
     assert.equal((await api(path+'/'+type,action(end.version,fields),409)).error,'INVALID_PHASE');
   }
   assert.equal(h.db.prepare('SELECT count(*) AS n FROM infinity_actions').get().n,2);

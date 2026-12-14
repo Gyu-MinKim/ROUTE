@@ -124,3 +124,72 @@ test('different station positions, missing streets and incompatible road types c
     assert.equal(await selectPlate([item],g),null);
   }
 });
+
+test('ordinary openings pin central-024 and leave daily, saved runs and stage 2 independent', async t => {
+  const {randomUUID} = require('node:crypto');
+  const {open} = require('../lib/infinity/store');
+  const {generate} = require('../lib/infinity/generator');
+  const {layout} = await import('../public/scenic-layout.mjs');
+  const {selectPlate,alignTrace} = await import('../public/whole-map.mjs');
+  const {nextDistricts} = require('../lib/infinity/expedition');
+  const file = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'route-opening-')), 'runs.sqlite');
+  const prior = open(file,generate);
+  const oldGuest = prior.guest('existing',true);
+  const old = prior.create(oldGuest,randomUUID()).run;
+  prior.db.close();
+  const store = open(file,undefined,'trial-1');
+  t.after(()=>{store.db.close();fs.rmSync(path.dirname(file),{recursive:true,force:true});});
+  assert.deepEqual(store.create(oldGuest,randomUUID()).run,JSON.parse(JSON.stringify(old)));
+  const guest = store.guest('new',true);
+  const daily = store.create(guest,randomUUID(),true).run;
+  assert.equal(daily.context.artworkId,undefined);
+  assert.equal(daily.context.city.nodes[daily.context.start].name,'서문');
+  let r = store.create(guest,randomUUID()).run;
+  const another = store.create(store.guest('other',true),randomUUID()).run;
+  assert.notEqual(r.seed,another.seed);
+  assert.deepEqual(view(r).map,view(another).map);
+  const id='central-024', reference=samples[id].context;
+  assert.equal(r.context.artworkId,id);
+  assert.deepEqual(r.context.city,reference.city);
+  assert.deepEqual([r.context.start,r.context.dest],[reference.start,reference.dest]);
+  assert.deepEqual([r.context.stage,r.context.slot,r.context.length,r.context.limit],[1,1,5,34]);
+  assert.equal(r.context.event,null);
+  assert(!nextDistricts(r).includes('underground'));
+  const trace = require(path.join(root,'traces',id+'.json'));
+  async function registered(run) {
+    const g=layout(view(run),390,844);
+    const {item,surface}=await selectPlate(catalog,g);
+    assert.equal(item.fixtureId,id);
+    assert.deepEqual(alignTrace(trace,item,surface,g),trace);
+  }
+  await registered(r);
+  function act(type,input) {
+    r=store.act(guest,r.runId,type,{...input,expectedVersion:r.version,actionId:randomUUID()}).run;
+  }
+  act('move',{edgeId:5,to:4,mode:'walk'});
+  act('move',{edgeId:11,to:0,mode:'walk'});
+  r=store.create(guest,randomUUID()).run;
+  await registered(r);
+  assert.deepEqual([r.state.node,r.context.limit-r.state.used,r.state.money,r.state.stamina],[0,14,4200,80]);
+  assert.deepEqual(view(r).moves.filter(a=>a.to===1).map(a=>[a.mode,a.time,a.cost,a.stamina]),
+    [['walk',9,0,9],['subway',5,1550,1]]);
+  act('move',{edgeId:0,to:1,mode:'subway'});
+  assert.equal(r.status,'REWARD');
+  assert.equal(r.state.used,25);
+  assert.equal(r.secretUsed,false);
+  assert.equal(r.alternatives,null);
+  const next=structuredClone(r.next);
+  act('reward',{rewardId:r.pendingReward.find(a=>!a.empty&&!a.warnings?.length).id});
+  assert.deepEqual([r.context.stage,r.context.slot,r.context.district.id],[2,2,'central']);
+  assert.equal(r.context.artworkId,undefined);
+  assert.deepEqual(r.context.city,next.city);
+
+  // Reaching the switch alone does not unlock the underground district.
+  const {advance}=require('../lib/infinity/run');
+  const switched=advance(another,'move',{edgeId:5,to:4,mode:'subway'});
+  assert.equal(switched.state.secretOpen,true);
+  assert(!nextDistricts(switched).includes('underground'));
+  const crossed=advance(switched,'move',{edgeId:12,to:2,mode:'walk'});
+  assert(nextDistricts(crossed).includes('underground'));
+  assert.equal(crossed.context.stage,1);
+});
