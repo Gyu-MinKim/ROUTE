@@ -712,3 +712,13 @@ function separate(g){
 export function layout(run,width,height){
   return separate(compose(run,width,height))
 }
+
+// Dense authored plates move stations away from the procedural layout.
+// Choose label offsets using the final, already projected station positions.
+export function layoutAuthoredLabels(geo,mission){
+ if(!geo.authoredPlate||geo.nodes.length<=8)return geo;
+ const nodes=geo.nodes.map(({lx,ly,...n})=>n);
+ const top=Math.min(geo.h*.2,60/geo.s);
+ labels(nodes,geo.edges.filter(e=>e.kind!=='secret'),geo.w,geo.h,top,geo.s,mission);
+ return {...geo,nodes};
+}

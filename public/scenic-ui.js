@@ -5,6 +5,9 @@ const $=s=>root.querySelector(s);
 const map=$('#map'), world=$('#world'), svg=$('#lines'), sheet=$('#transport');
 const options=$('#options'), info=$('#scenic-details'), depart=$('#move');
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const routeDisplay=import('./route-display.mjs');
+let routeInk,routePose;
+svg.setAttribute('preserveAspectRatio','none');
 const quiet=()=>motion.matches||document.body.classList.contains('quiet');
 const clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
 const icon=(id,cls='')=>`<svg aria-hidden="true" class="${cls}"><use href="#${id}"/></svg>`;
@@ -18,8 +21,8 @@ const currentStop=()=>position(here());
 const enabled=id=>run.moves.some(a=>a.to===id&&!a.invalid);
 const blocked=id=>!enabled(id)&&run.blockedMoves?.some(a=>a.to===id);
 const html=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let run,hooks,geo,viewport,selected,choice,cleanup,sequence=0;
-let camera={x:0,y:0,z:1};
+let run,hooks,geo,viewport,selected,choice,cleanup,occlusionMarkup,closureCuePoint,sequence=0;
+let camera={x:0,y:0,z:1},allNames=false;
 const busy=()=>!run||root.closest('[inert]')||!root.isConnected;
 
 // If the illustration is unavailable the same API network stays playable.
@@ -40,57 +43,69 @@ async function resize(force=false) {
   viewport={w,h};
   fitNotices();
   const token=++sequence;
-  let layout;
-  try {({layout}=await import('./scenic-layout.mjs'))}catch{layout=plainLayout}
+  let layout,layoutAuthoredLabels;
+  try {({layout,layoutAuthoredLabels}=await import('./scenic-layout.mjs'))}catch{layout=plainLayout}
   if(token!==sequence)return;
-  try {geo=layout(run,w,h)}catch{geo=plainLayout(run,w,h)}
-  geo.goal=run.mission.dest;
-  geo.here=here();
-  geo.features=[...(run.mission.facilities||[]).map(f=>f.node),run.mission.exploration?.node,run.mission.optionalVia,run.mission.mandatoryVia].filter(Number.isInteger);
-  const scene=geo;
-  const dpr=Math.min(3,Math.max(2,devicePixelRatio*geo.s),Math.sqrt(8e6/(geo.w*geo.h)));
+  let next;
+  try {next=layout(run,w,h)}catch{next=plainLayout(run,w,h)}
+  try {
+    const artTools=await import('./whole-map.mjs');
+    occlusionMarkup=artTools.occlusionMarkup;closureCuePoint=artTools.closureCuePoint;const {loadAuthoredScene}=artTools;
+    next=await loadAuthoredScene(next,()=>w===390&&h===844?next:layout(run,390,844));
+    if(layoutAuthoredLabels) next=layoutAuthoredLabels(next,run.mission);
+  }catch{}
+  if(token!==sequence)return;
+  const scene=next;
+  scene.goal=run.mission.dest;
+  scene.here=here();
+  scene.features=[...(run.mission.facilities||[]).map(f=>f.node),run.mission.exploration?.node,run.mission.optionalVia,run.mission.mandatoryVia].filter(Number.isInteger);
+  const floor=w>=920&&devicePixelRatio<1.5?1.65:2;
+  const dpr=Math.min(3,Math.max(floor,devicePixelRatio*scene.s),Math.sqrt(8e6/(scene.w*scene.h)));
   const canvas=document.createElement('canvas');
-  canvas.width=Math.round(geo.w*dpr);
-  canvas.height=Math.round(geo.h*dpr);
+  const paintLayer=document.createElement('canvas');
+  paintLayer.id='city-motion';
+  paintLayer.setAttribute('aria-hidden','true');
+  canvas.width=Math.round(scene.w*dpr);
+  canvas.height=Math.round(scene.h*dpr);
   canvas.id='city';
   canvas.setAttribute('aria-hidden','true');
+  const background=$('#city');
+  // Keep the previous picture and its matching SVG visible while a new
+  // layout loads. Commit them together in the same animation frame.
+  background.dataset.ready='false';
+  const wantedRun=run;
+  let stop, ready=true;
+  try{
+    const [{paintScene},display]=await Promise.all([import('./scenic-art.mjs'),routeDisplay]);
+    if(token!==sequence)return;
+    ({routeInk,routePose}=display);
+    stop=await paintScene(canvas,scene,{dpr,reducedMotion:quiet(),paintLayer});
+  }catch(e){
+    if(token!==sequence)return;
+    ready=false;
+    console.warn('지도 그림을 불러오지 못했습니다.',e.message);
+  }
+  if(token!==sequence){stop?.();return}
+  cleanup?.();
+  cleanup=stop;
+  geo=scene;
+  geo.here=here();
+  if(run!==wantedRun && !sheet.open){selected=choice=null;}
+  canvas.dataset.ready=ready?'true':'fallback';
+  canvas.dataset.painted='true';
+  canvas.dataset.district=scene.district;
+  canvas.dataset.variant=scene.variant||'';
+  background.replaceWith(canvas);
+  if(paintLayer.width>0 && paintLayer.dataset.used) canvas.after(paintLayer);
   setCamera(0,0,1);
   drawLines();
   if(sheet.open)frameJourney();
   map.dataset.ready='true';
   map.dataset.district=geo.district;
   map.dataset.variant=geo.variant||'';
-  const background=$('#city');
-  background.dataset.ready='false';
-  if(!background.dataset.painted)background.width=canvas.width;
-  try{
-    const {paintScene}=await import('./scenic-art.mjs');
-    if(token!==sequence)return;
-    const stop=await paintScene(canvas,scene,{dpr,reducedMotion:quiet()});
-    if(token!==sequence){stop?.();return}
-    cleanup?.();
-    cleanup=stop;
-    canvas.dataset.ready='true';
-    canvas.dataset.painted='true';
-    canvas.dataset.district=scene.district;
-    canvas.dataset.variant=scene.variant||'';
-    background.replaceWith(canvas);
-  }catch(e){
-    if(token!==sequence)return;
-    cleanup?.();
-    cleanup=null;
-    background.width=canvas.width;
-    background.dataset.ready='fallback';
-    console.warn('지도 그림을 불러오지 못했습니다.',e.message);
-  }
 }
-const flag=`<g class="flag" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M0-4V-26" stroke="#fff8eb" stroke-width="3.9"/>
-  <path d="M0-4V-26" stroke="#663f30" stroke-width="1.8"/>
-  <path d="M0-25Q4-28 9-25T19-24L16-19 19-14Q15-12 9-15T0-15Z" fill="#f05432" stroke="#fff8e8" stroke-width="1.65"/>
-  <path d="M3-24Q6-25 10-23" stroke="#ff9c65" fill="none" stroke-width="1.5"/>
-  <circle cy="-26" r="1.6" fill="#e99c37"/>
-</g>`;
+// One destination mark, and no duplicate stop dot under the moving player.
+const goalMark='<path class="goal-mark" d="M0-9 9 0 0 9-9 0Z"/>';
 const markScale=()=>clamp(.76/geo.s,1,1.85);
 function site(id){return run.mission.facilities?.find(f=>f.node===id)}
 const stamps={
@@ -109,10 +124,12 @@ function marker(id){
   if(id===m.exploration?.node&&!s.explored)return ['explore','탐험지','#915320'];
   if(facility)return ({shop:['shop','상점','#985218'],rest:['rest','휴식','#246847'],switch:['switch','스위치','#695282']})[facility.kind];
 }
-function stop(n) {
+function stop(n,contextNames) {
   const active=enabled(n.id), locked=blocked(n.id),current=n.id===here(),goal=n.id===run.mission.dest;
   const facility=current&&run.services?.length;
   const tag=marker(n.id);
+  const must=tag?.[0]==='via';
+  const context=active||locked||current||goal||must;
   const status=current?'현재 위치':active?'이동 가능':locked?'이동 제한':'';
   const label=[stopName(n.id),goal?'목적지':'',status,tag?.[1]].filter(Boolean).join(', ');
   const r=22.1/geo.s;
@@ -122,54 +139,92 @@ function stop(n) {
   const dx=n.lx-n.x,dy=n.ly-n.y;
   const left=Math.min(-r,dx),top=Math.min(-r,dy);
   const width=Math.max(r,dx)-left,height=Math.max(r,dy)-top;
-  return `<g data-node="${n.id}" ${active?`data-station="${n.id}"`:""} class="stop${active?' available':''}${locked||facility?' blocked':''}${current?' current here':''}${goal?' goal':''}"
+  return `<g data-node="${n.id}" ${active?`data-station="${n.id}"`:""} class="stop${context?' primary-stop':''}${contextNames.has(n.id)?' context-stop':''}${active?' available':''}${locked||facility?' blocked':''}${current?' current here':''}${goal?' goal':''}"
       transform="translate(${n.x} ${n.y})" role="${active||locked||facility?'button':'img'}" aria-label="${html(label)}"
       ${active||locked||facility?'tabindex="0" aria-haspopup="dialog"':''}>
-    <g transform="scale(${scale})">${goal?flag:''}
+    <g transform="scale(${scale})">${goal?goalMark:''}
       <circle class="ring" r="11"/>
-      <circle class="station" r="${goal||active?6.1:4.9}"/>
-      ${tag?`<g class="feature" transform="translate(${markAt})"><circle r="7.6" stroke="#fffdf6" stroke-width="1.3" fill="${tag[2]}"/>
+      <circle class="station" r="${active?5.5:4.15}"/>
+      ${tag&&!goal?`<g class="feature" data-kind="${tag[0]}" transform="translate(${markAt})"><circle r="7.6" stroke="#fffdf6" stroke-width="1.3" fill="${tag[2]}"/>
        <g stroke="#fffdf6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">${stamps[tag[0]]}</g></g>`:''}
     </g>
     <text class="name" x="${n.lx-n.x}" y="${n.ly-n.y}" dy=".35em" style="--label:${size}px" text-anchor="middle">${html(stopName(n.id))}</text>
     <rect class="tap" x="${left}" y="${top}" width="${width}" height="${height}"/>
   </g>`;
 }
+// Keep essential labels, then add enough nearby context to plan the next leg.
+function contextStationNames(nodes,edges) {
+  const picked=new Set();
+  if(nodes.length<=12)return picked;
+  const start=here(),goal=run.mission.dest;
+  const essential=new Set(nodes.filter(n=>n.id===start||n.id===goal||enabled(n.id)||blocked(n.id)||marker(n.id)?.[0]==='via').map(n=>n.id));
+  const remaining=Math.max(0,8-essential.size);
+  if(!remaining)return picked;
+  const adjacent=new Map(nodes.map(n=>[n.id,[]]));
+  for(const e of edges)if(e.kind!=='secret'&&!e.lock&&e.id!==run.mission.closed){
+    adjacent.get(e.a)?.push(e.b);adjacent.get(e.b)?.push(e.a);
+  }
+  function distances(id){
+    const at=new Map([[id,0]]),queue=[id];
+    for(let i=0;i<queue.length;i++)for(const dest of adjacent.get(queue[i])??[]){
+      if(at.has(dest))continue;
+      at.set(dest,at.get(queue[i])+1);queue.push(dest);
+    }
+    return at;
+  }
+  const from=distances(start),to=distances(goal);
+  const choices=nodes.filter(n=>!essential.has(n.id)&&from.has(n.id)).map(n=>({
+    id:n.id, rank:Math.min(from.get(n.id),(to.get(n.id)??Infinity)+.5),
+    next:from.get(n.id), space:Math.hypot(n.x-position(start).x,n.y-position(start).y),
+  })).sort((a,b)=>a.rank-b.rank||a.next-b.next||a.space-b.space||a.id-b.id);
+  for(const n of choices.slice(0,remaining))picked.add(n.id);
+  return picked;
+}
 function drawLines() {
   const {w,h,nodes}=geo;
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  map.toggleAttribute('data-many-stops',nodes.length>12);
+  updateNameLevel();
   const roads=new Map(run.map.edges.map(e=>[e.id,e]));
   // An unlocked edge has no lock field in the new response. Never inherit
   // its old lock from the geometry cached at the start of the stage.
   const edges=geo.edges.map(e=>({...e,lock:roads.get(e.id)?.lock}));
+  const contextNames=contextStationNames(nodes,edges);
+  const availableIds=new Set(run.moves.filter(m=>!m.invalid).map(m=>m.edgeId));
   const path=edge=>{
-    const {a,b,d}=edge;
-    const open=run.moves.some(m=>m.edgeId===edge.id&&!m.invalid);
+    const {a,b}=edge;
+    const d=routeInk?.(edge,nodes)??edge.d;
+    const open=availableIds.has(edge.id);
     const lock=!!edge.lock||edge.id===run.mission.closed;
-    return `<path data-id="${edge.id}" data-edge="${edgeKey(a,b)}" class="route${open?' open':''}${lock?' lock':''}${edge.kind==='secret'?' secret':''}" d="${d}"/>`;
+    return `<path data-id="${edge.id}" data-edge="${edgeKey(a,b)}" class="route${open?' open':''}${lock?' lock':''}${edge.kind==='secret'?' secret':edge.kind==='ferry'?' ferry':''}" d="${d}"/>`;
   };
   // A scheduled closure is only in force once the server locks that edge.
   const event=run.mission.event;
-  const closed=edges.filter(e=>e.lock==='폐쇄'||e.id===run.mission.closed||
-    (e.lock&&event?.edgeIds?.includes(e.id)&&e.lock===event.name)).map(e=>{
+  const closed=edges.filter(e=>e.kind!=='secret'&&(e.lock==='폐쇄'||e.id===run.mission.closed||
+    (e.lock&&event?.edgeIds?.includes(e.id)&&e.lock===event.name))).map(e=>{
     const a=position(e.a),b=position(e.b);
-    const [x,y]=e.points?.[Math.floor(e.points.length/2)]||[(a.x+b.x)/2,(a.y+b.y)/2];
+    const [x,y]=closureCuePoint?.(geo,e)??e.points?.[Math.floor(e.points.length/2)]??[(a.x+b.x)/2,(a.y+b.y)/2];
     return `<path class="closure" data-id="${e.id}" d="M-4-4L4 4M4-4L-4 4" transform="translate(${x} ${y}) scale(${markScale()})" stroke="#af4627" stroke-width="2.5" stroke-linecap="round"/>`;
   }).join('');
   const c=currentStop();
-  svg.innerHTML=`<g aria-hidden="true">${edges.map(path).join('')}${closed}</g>
-    ${nodes.slice().sort((a,b)=>Number(enabled(a.id))-Number(enabled(b.id))).map(stop).join('')}
-    <g id="player" transform="translate(${c.x} ${c.y})" aria-hidden="true">
-      <g transform="scale(${markScale()})"><circle class="ripple" r="11" fill="none" stroke="#04605d" stroke-width="1.5"/>
-      <circle r="9" stroke="#fffcf3" stroke-width="2.5" fill="#006e67"/>
-      <circle r="3.3" fill="#fffcf3"/></g>
-    </g>`;
+  const defs=occlusionMarkup?.(geo,'art-live-facades')??'',mask=defs?' mask="url(#art-live-facades)"':'';
+  const ordinary=edges.filter(e=>e.kind!=='secret').map(path).join('');
+  const passages=edges.filter(e=>e.kind==='secret').map(path).join('');
+  svg.innerHTML=`${defs}<g aria-hidden="true"${mask}>${ordinary}</g><g aria-hidden="true">${passages}${closed}</g>
+    ${nodes.slice().sort((a,b)=>Number(enabled(a.id))-Number(enabled(b.id))).map(n=>stop(n,contextNames)).join('')}
+    <g${mask}><g id="player" transform="translate(${c.x} ${c.y})" aria-hidden="true">
+      <g transform="scale(${markScale()})"><circle r="8" stroke="#fffcf3" stroke-width="2.2" fill="#006e67"/><circle r="2" fill="#fffcf3"/></g>
+    </g></g>`;
   markRoute();
 }
-function markRoute(target=selected){
+function markRoute(target=selected,edgeId=choice?.edgeId){
   const key=target==null?null:edgeKey(here(),target);
   svg.classList.toggle('choosing',key!==null);
-  for(const p of svg.querySelectorAll('[data-edge]'))p.classList.toggle('picked',p.dataset.edge===key);
+  const available=new Set(run.moves.filter(m=>!m.invalid&&m.to===target).map(m=>m.edgeId));
+  for(const p of svg.querySelectorAll('[data-edge]')){
+    const id=Number(p.dataset.id);
+    p.classList.toggle('picked',key!==null&&p.dataset.edge===key&&(edgeId==null?available.has(id):id===edgeId));
+  }
   for(const el of svg.querySelectorAll('[data-node]'))el.classList.toggle('picked',Number(el.dataset.node)===target);
 }
 function fitNotices(){
@@ -229,7 +284,9 @@ function showJourney(id) {
   const buttons=Object.entries(modeNames).flatMap(([mode,title])=>{
     const a=candidates.find(m=>m.mode===mode);
     if(!a)return [];
-    if(mode==='bus'&&run.map.edges.some(e=>e.id===a.edgeId&&e.kind==='ferry'))title='연락선';
+    const link=geo.edges.find(e=>e.id===a.edgeId);
+    if(link?.kind==='secret')title='비밀 통로';
+    else if(link?.kind==='ferry')title='연락선';
     const button=document.createElement('button');
     button.dataset.mode=mode;
     button.setAttribute('aria-pressed','false');
@@ -246,6 +303,7 @@ function showJourney(id) {
         choice=a;
         buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
         depart.disabled=false;
+        markRoute(id,a.edgeId);
         depart.setAttribute('aria-label',`${stopName(selected)}까지 ${title} 이동 확정`);
       };
     }
@@ -291,21 +349,26 @@ function dismissJourney() {
   for(const el of svg.querySelectorAll('.clipped'))el.classList.remove('clipped');
   transform(camera,true);
 }
-function travel(a,b) {
+function travel(a,b,edgeId) {
   if(quiet()||a===b)return;
-  const line=svg.querySelector(`[data-edge="${edgeKey(a,b)}"]`);
+  const edge=Number.isInteger(edgeId)
+    ?geo.edges.find(e=>e.id===edgeId&&edgeKey(e.a,e.b)===edgeKey(a,b))
+    :geo.edges.find(e=>edgeKey(e.a,e.b)===edgeKey(a,b));
+  if(!edge)return;
+  const line=svg.querySelector(`path[data-edge][data-id="${edge.id}"]`);
   if(!line)return;
-  markRoute(b);
+  markRoute(b,edge.id);
   const mark=$('#player');
   const length=line.getTotalLength();
-  const reverse=geo.edges.some(e=>e.a===b&&e.b===a);
+  const duration=edge.kind==='secret'?340:460;
   return new Promise(resolve=>{
     const start=performance.now();
     function step(now){
-      const f=clamp((now-start)/460,0,1);
+      const f=clamp((now-start)/duration,0,1);
       const v=f*f*(3-2*f);
-      const p=line.getPointAtLength((reverse?1-v:v)*length);
+      const p=routePose(edge,geo.nodes,line,a,v,length);
       mark.setAttribute('transform',`translate(${p.x} ${p.y})`);
+      mark.setAttribute('opacity',p.opacity);
       if(f<1&&mark.isConnected)requestAnimationFrame(step);
       else resolve();
     }
@@ -339,6 +402,7 @@ options.addEventListener('click',e=>{
   if(b.dataset.open)document.getElementById(b.dataset.open).click();
   if(b.id==='zoom')centerOn(here(),Math.min(3,camera.z*1.8));
   if(b.id==='reset')setCamera(0,0,1,true);
+  if(b.id==='names'){allNames=!allNames;updateNameLevel();}
 });
 for(const d of [sheet,options,info]){
   const close=()=>d===sheet?dismissJourney():d.close();
@@ -354,10 +418,16 @@ function transform({x,y,z},smooth=false){
   world.classList.toggle('smooth',smooth);
   world.style.transform=`translate(${x}px,${y}px) scale(${z})`;
 }
+function updateNameLevel(){
+  map.toggleAttribute('data-full-names',allNames||camera.z>=1.62);
+  $('#names').setAttribute('aria-pressed',String(allNames));
+  $('#names').textContent=allNames?'역 이름 간결하게':'모든 역 이름 보기';
+}
 function setCamera(x,y,zoom,smooth=false) {
   const z=clamp(zoom,1,3);
   camera={x:clamp(x,viewport.w*(1-z),0),y:clamp(y,viewport.h*(1-z),0),z};
   transform(camera,smooth);
+  updateNameLevel();
 }
 function centerOn(id,z) {
   const n=position(id);
@@ -371,8 +441,9 @@ function zoomFrom(origin,x,y,z,tx=x,ty=y) {
 // Preserve the user's zoom separately and restore it on close.
 function frameJourney(){
   const a=currentStop(),b=position(selected),{w,h}=viewport;
-  const low=Math.max(a.y,a.ly,b.y,b.ly)*geo.s+21;
-  const high=Math.min(a.y,a.ly,b.y,b.ly)*geo.s-18;
+  const bounds=[...svg.querySelectorAll('.route.picked')].map(p=>p.getBBox());
+  const low=Math.max(a.y,a.ly,b.y,b.ly,...bounds.map(r=>r.y+r.height))*geo.s+21;
+  const high=Math.min(a.y,a.ly,b.y,b.ly,...bounds.map(r=>r.y))*geo.s-18;
   const edge=(a.x+b.x)*geo.s/2;
   const dock=matchMedia('(max-width:815px) and (orientation:portrait)').matches;
   sheet.style.left=sheet.style.right='';
@@ -508,7 +579,13 @@ function show(parent,next,actions){
   if(!root.isConnected){
     document.body.classList.add('scenic-run');
     parent.replaceChildren(root);
-    $('#city').removeAttribute('data-painted');
+    // A different stage must not briefly accept input at the last stage's stations.
+    svg.replaceChildren();
+    const city=$('#city');
+    city.removeAttribute('data-painted');
+    city.dataset.ready='false';
+    city.width=1;
+    city.height=1;
     map.dataset.ready='false';
     watcher.observe(map);
   }
@@ -524,6 +601,6 @@ function show(parent,next,actions){
 window.ScenicUI={show,hide,travel:async(old,next)=>{
   if(run!==old||!geo||next.runId!==old.runId||next.stage!==old.stage||next.lastRescue||next.path?.length!==old.path.length+1)return;
   const step=next.path.at(-1);
-  await travel(step.from,step.to);
+  await travel(step.from,step.to,step.edgeId);
 }};
 })();
