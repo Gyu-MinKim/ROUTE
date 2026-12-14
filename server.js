@@ -65,9 +65,19 @@ function saveRound(req, round, changes) {
 }
 if (infinityEnabled) {
   app.use('/api/infinity', require('./lib/infinity/router').router(store));
+}
+// Only the browser JavaScript key is public. Never substitute a REST or admin key.
+const kakaoMapKey = process.env.KAKAO_MAP_JS_KEY?.trim();
+const mapSdk = kakaoMapKey && /^[a-zA-Z0-9_-]+$/.test(kakaoMapKey)
+  ? `<script defer src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=${kakaoMapKey}&amp;autoload=false"></script>`
+  : '';
+if (infinityEnabled || mapSdk) {
   app.get(['/', '/index.html'], (req, res) => {
-    const home = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8')
-    .replace('<!-- infinity-entry -->', '<a class="btn quiet" href="/infinity.html">INFINITY · 중앙지구 도전 ↗</a>');
+    let home = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8')
+      .replace('<!-- kakao-map-sdk -->', mapSdk);
+    if (infinityEnabled) {
+      home = home.replace('<!-- infinity-entry -->', '<a class="btn quiet" href="/infinity.html">INFINITY · 중앙지구 도전 ↗</a>');
+    }
     res.type('html').send(home);
   });
 }
