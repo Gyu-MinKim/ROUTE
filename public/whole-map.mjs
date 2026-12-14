@@ -29,17 +29,66 @@ export async function drawWholeMap(canvas,g,{skipCentralEdition=false}={}){
      if(await paintAuthoredDensity(ctx,entry,offsetX,offsetY,width,height))canvas.dataset.density='balanced';
    }
    canvas.dataset.art='whole-map';canvas.dataset.wholeMap=entry.file;
+   canvas.dataset.board=entry.fixtureId;
    return true;
  }
  return false;
 }
 
-// A different procedural seed can use the same streets. Require identical
-// district, ordered station IDs, banks, and ALL directed, typed links, including
-// crossings and secrets. Never substitute by station count or district alone.
+// Prefer the original ordered transport network when available.
 export function streetPlan(g) {
  return digest([g.district,g.nodes.map(n=>[n.id,n.side]),
    g.edges.map(e=>[e.id,e.a,e.b,e.kind,e.cross])]);
+}
+
+// Station slots come from the same survey used to draw the procedural board.
+// Keep the two banks and the order within each row. A global reflection is
+// allowed, but individual stations and roads cannot be freely permuted.
+export async function surfacePlan(g) {
+ const last=Math.max(...g.nodes.map(n=>n.col));
+ let best;
+ for(const flip of [false,true])for(const swap of [false,true]){
+  const slots=new Map(g.nodes.map(n=>[n.id,[swap?-n.side:n.side,flip?last-n.col:n.col,n.row].join(':')]));
+  const stations=[...slots].sort(([a,x],[b,y])=>x<y?-1:x>y?1:0);
+  // Secret links have no painted road. Their stops and switch always come
+  // from the live run. Every visible link, including its type, must match.
+  const roads=g.edges.filter(e=>e.kind!=='secret').map(e=>{
+   const [a,b]=[slots.get(e.a),slots.get(e.b)].sort();
+   return [e.id,JSON.stringify([a,b,e.kind,e.cross])];
+  }).sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);
+  const key=JSON.stringify([g.district,stations.map(x=>x[1]),roads.map(x=>x[1])]);
+  if(!best||key<best.key)best={key,stations:stations.map(x=>x[0]),roads:roads.map(x=>x[0])};
+ }
+ return {hash:await digest(best.key),stations:best.stations,roads:best.roads};
+}
+
+export async function selectPlate(list,guide) {
+ const surface=await surfacePlan(guide);
+ const pool=list.filter(x=>x.district===guide.district&&x.surface?.hash===surface.hash);
+ if(!pool.length)return null;
+ const signature=await wholeMapFingerprint(guide);
+ const plan=await streetPlan(guide);
+ const selected=pool.filter(x=>x.edition===1);
+ const item=pool.find(x=>x.signature===signature) ??
+   selected.find(x=>x.plan===plan) ??
+   (selected.length?selected[guide.seed%selected.length]:null) ??
+   pool.find(x=>x.plan===plan);
+ return item?{item,surface}:null;
+}
+
+export function alignTrace(trace,item,surface,g) {
+ if(item.surface.hash!==surface.hash)throw Error('Incompatible road plan');
+ const pair=(src,dst,records)=>Object.fromEntries(src.map((id,i)=>[id,records[dst[i]]]));
+ const nodes=pair(surface.stations,item.surface.stations,trace.nodes);
+ const edges=pair(surface.roads,item.surface.roads,trace.edges);
+ for(const e of g.edges){
+  if(e.kind==='secret')continue;
+  const points=edges[e.id];
+  const [x,y]=nodes[e.a];
+  // Preserve server order for quotes, selection, travel and reverse travel.
+  if(Math.hypot(points[0][0]-x,points[0][1]-y)>.1)edges[e.id]=points.slice().reverse();
+ }
+ return {...trace,nodes,edges};
 }
 
 const asset=name=>new URL('./assets/whole-map/'+name,import.meta.url);
@@ -54,15 +103,15 @@ export async function loadAuthoredScene(raw,canonical){
  try{
   const list=await(registry??=json('registry.json').catch(err=>{registry=null;throw err}));
   const guide=canonical?.()??raw;
-  const plan=await streetPlan(guide);
-  const pool=list.filter(e=>e.district===raw.district&&e.plan===plan);
-  if(!pool.length)return raw;
-  const signature=await wholeMapFingerprint(guide);
-  const item=pool.find(e=>e.signature===signature)??pool[guide.seed%pool.length];
+  if(guide.district!==raw.district)return raw;
+  const match=await selectPlate(list,guide);
+  if(!match)return raw;
+  const {item,surface}=match;
   if(!/^[a-z0-9-]+[.]webp$/.test(item.file)||!/^[a-z]+-\d{3}$/.test(item.fixtureId))return raw;
   const art=new Image();
   art.src=asset(item.file);
-  const [trace]=await Promise.all([json('traces/'+item.fixtureId+'.json'),art.decode()]);
+  const [source]=await Promise.all([json('traces/'+item.fixtureId+'.json'),art.decode()]);
+  const trace=alignTrace(source,item,surface,raw);
   const entry={...item,traced:trace};
   const w=art.naturalWidth,h=art.naturalHeight;
   if(w!==trace.width||h!==trace.height||!w||!h)return raw;

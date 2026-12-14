@@ -78,3 +78,49 @@ test('a normal run can reach a registered map through a reward without the sampl
   run = advance(run,'move',before.moves[0]);
   assert.equal(await streetPlan(layout(view(run),320,568)),plan);
 });
+
+test('the painted surface and every station match after road renumbering and a global reflection', async () => {
+  const {layout} = await import('../public/scenic-layout.mjs');
+  const {surfacePlan, selectPlate, alignTrace} = await import('../public/whole-map.mjs');
+  for (const original of catalog.filter(x=>x.edition===1)) {
+    const raw = layout(view(samples[original.fixtureId]),390,844);
+    assert.deepEqual(await surfacePlan(raw),original.surface);
+    assert.equal((await selectPlate(catalog,raw)).item.fixtureId,original.fixtureId);
+    const g = {...raw,
+      nodes:raw.nodes.map(n=>({...n,side:-n.side})).reverse(),
+      edges:raw.edges.map(e=>({...e,id:1000+e.id,a:e.b,b:e.a})).reverse()
+    };
+    const {item,surface} = await selectPlate(catalog,g);
+    assert.equal(item.edition,1);
+    const source = require(path.join(root,'traces',item.fixtureId+'.json'));
+    const trace = alignTrace(source,item,surface,g);
+    assert.equal(Object.keys(trace.nodes).length,g.nodes.length);
+    for (const e of g.edges) {
+      if(e.kind==='secret') {
+        assert.equal(trace.edges[e.id],undefined);
+        continue;
+      }
+      for (const [node,p] of [[e.a,trace.edges[e.id][0]],[e.b,trace.edges[e.id].at(-1)]]) {
+        const [x,y] = trace.nodes[node];
+        assert(Math.hypot(x-p[0],y-p[1])<=.1,item.fixtureId);
+      }
+    }
+  }
+});
+
+test('different station positions, missing streets and incompatible road types cannot use the same art', async () => {
+  const {layout} = await import('../public/scenic-layout.mjs');
+  const {selectPlate} = await import('../public/whole-map.mjs');
+  const item = catalog.find(x=>x.fixtureId==='canal-012');
+  for(const change of [
+    g=>g.nodes[0].row+=3,
+    g=>g.edges[0].kind='ferry',
+    g=>g.edges[0].b=g.edges[0].a,
+    g=>g.edges.shift(),
+    g=>g.district='industrial'
+  ]) {
+    const g = layout(view(samples[item.fixtureId]),390,844);
+    change(g);
+    assert.equal(await selectPlate([item],g),null);
+  }
+});
