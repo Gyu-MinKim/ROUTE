@@ -69,6 +69,10 @@ export async function selectPlate(list,guide) {
  const signature=await wholeMapFingerprint(guide);
  const plan=await streetPlan(guide);
  const selected=pool.filter(x=>x.edition===1);
+ if(guide.artworkId){
+  const item=selected.find(x=>x.fixtureId===guide.artworkId&&x.signature===signature&&x.plan===plan);
+  return item?{item,surface}:null;
+ }
  const item=pool.find(x=>x.signature===signature) ??
    selected.find(x=>x.plan===plan) ??
    (selected.length?selected[guide.seed%selected.length]:null) ??

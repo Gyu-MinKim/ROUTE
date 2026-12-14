@@ -23,7 +23,7 @@ const rounds=new Uint32Array([
 ])
 function sceneSeed({map,mission:m,rulesetVersion,stage}){
   const d=m.district, numeric=(a,b)=>a.id-b.id
-  const input=['city-v1',rulesetVersion,stage,d.id,d.axis,d.split,map.width,map.height,
+  const input=['city-v1',rulesetVersion,m.artworkStage??stage,d.id,d.axis,d.split,map.width,map.height,
     [...map.nodes].sort(numeric).map(n=>[n.id,n.name,n.x,n.y]),
     [...map.edges].sort(numeric).map(e=>[e.id,e.a,e.b,e.kind??null,e.walk>0,e.bus>0,e.subway>0]),
     m.start,m.dest,m.mandatoryVia??null,m.optionalVia??null,m.exploration?.node??null,
@@ -710,7 +710,9 @@ function separate(g){
 }
 
 export function layout(run,width,height){
-  return separate(compose(run,width,height))
+  const g=separate(compose(run,width,height))
+  if(run.mission.artworkId)g.artworkId=run.mission.artworkId
+  return g
 }
 
 // Dense authored plates move stations away from the procedural layout.
