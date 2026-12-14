@@ -6,10 +6,14 @@
   --radius:14px; --shadow:0 12px 40px #263d390a;
 }
 body.dark {
-  --bg:#171f1d; --panel:#202c28; --ink:#eff3e8; --muted:#afbbb1;
-  --accent:#db8d94; --accent-ink:#1e201e; --line:#3c4c43; --map:#25332c;
-  --edge:#63776a; --water:#304b49; --park:#354633; --opt:#e8a0a7; --my:#8eb8d4;
+  color-scheme:dark;
+  --bg:#1b1b1e; --panel:#262529; --ink:#f1eee7; --muted:#c0bbb7;
+  --accent:#db8d94; --accent-ink:#1b1b1e; --line:#504c50; --map:#2e2d31;
+  --edge:#78767d; --water:#344352; --park:#354633; --opt:#e8a0a7; --my:#8eb8d4;
 }
+html:has(body.dark) { background:#1b1b1e; }
+body.dark .modal { background:#10101480; }
+body.dark #game header .hud b.low-resource { color:#963e48!important; }
 body { background:var(--bg); font-family:Inter,"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.5; letter-spacing:-.025em; }
 button,a,input { -webkit-tap-highlight-color:transparent; }
 button { touch-action:manipulation; }
@@ -252,8 +256,8 @@ footer { display:grid; grid-template-columns:minmax(350px,1.35fr) minmax(180px,1
   main { flex:initial; min-height:0; gap:10px; }
   .map-wrap { flex:none; height:clamp(260px,42dvh,480px); min-height:260px; border-radius:12px; }
   .map-key { left:9px; top:9px; font-size:8px; gap:9px; padding:5px 7px; }
-  .zoom-btns { right:8px; top:8px; flex-direction:column; }
-  .zoom-btns .icon { min-width:34px; width:34px; height:34px; font-size:16px; }
+  .zoom-btns { right:8px; top:8px; flex-direction:row; gap:5px; pointer-events:none; }
+  .zoom-btns .icon { pointer-events:auto; translate:var(--zoom-offset,0) 0; min-width:44px; width:44px; height:44px; font-size:16px; }
   .location-btns { bottom:8px; left:8px; }
   .location-btns .btn { min-height:36px; font-size:10px; }
   .map-hint { display:none; }
@@ -394,8 +398,9 @@ footer { grid-template-columns:minmax(0,1fr) auto; }
 .kakao-node-label.is-current { border:2px solid #2563EB; background:#DBEAFE; color:#111827; font-weight:800; }
 .kakao-node-label.is-visited:not(.is-reachable):not(.is-selected) { background:#FEE2E2; color:#111827; }
 .kakao-node-label.is-disabled { opacity:.78; }
-.kakao-node-label.is-start::before { content:'🏠 '; }
-.kakao-node-label.is-dest::before { content:'🚩 '; }
+.kakao-node-label:is(.is-start,.is-dest)::before {content:'';display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:3px;background:center/contain no-repeat}
+.kakao-node-label.is-start::before {background-image:url('/assets/guide/home.svg')}
+.kakao-node-label.is-dest::before {background-image:url('/assets/guide/flag.svg')}
 .kakao-node-label.is-transfer::after {
   content:'환승'; margin-left:5px; padding:0 4px; border-radius:4px;
   background:#111827; color:#fff; font-size:10px; font-weight:700; vertical-align:1px;
@@ -600,3 +605,241 @@ body.dark .geo-label.water { fill:#8fb7c9; }
 .modes.pop .mode span:not(.mode-symbol) { /* 스크린리더용 */ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .modes.pop .mode small { font-size:12px; font-weight:650; color:var(--ink); white-space:nowrap; }
 .modes.pop .mode:disabled small { color:var(--muted); }
+
+/* 새 링크가 늘어나도 기존 홈의 세로 중앙 정렬을 유지한다. */
+.mode-entry.infinity-link { color:inherit; text-decoration:none; }
+.home-shell { position:relative; }
+.saved-links { position:absolute; top:100%; inset-inline:46px; display:flex; align-items:center; flex-wrap:wrap; gap:0 24px; padding:8px 0 20px; border-top:1px solid var(--line); }
+#challenges { display:contents; }
+.saved-links .btn { display:inline-flex; align-items:center; padding-inline:0; color:var(--muted); text-decoration:none; }
+.saved-links .btn:hover { color:var(--accent); border-color:transparent; }
+@media(max-width:800px) {
+  .saved-links { inset-inline:24px; top:calc(100% - 20px); border:0; gap:0 16px; }
+  .saved-links .btn { font-size:13px; }
+}
+.record-list,.record-list + p { margin:0; word-break:keep-all; }
+.record-list div { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+.record-list dd { margin:0; font-weight:750; font-variant-numeric:tabular-nums; }
+.profile-name { display:flex; align-items:center; justify-content:space-between; color:var(--accent); font-weight:750; }
+#record-summary h3,#record-history h3 { font-size:14px; margin:18px 0 2px; }
+#record-summary .record-list div,#record-history .record-list div { padding:7px 0; }
+#record-history dd { text-align:right; }
+#record-history dl { font-size:13px; }
+.badges { display:flex; flex-wrap:wrap; gap:6px; color:var(--muted); font-size:13px; }
+.badges span { padding:4px 10px; background:var(--map); color:var(--ink); border-radius:8px; }
+@media(max-width:365px) {
+  .saved-links { justify-content:space-between; column-gap:6px; }
+  .saved-links .btn { font-size:12px; }
+  #record-history dl { font-size:12px; }
+}
+
+/* 결과 탭에서는 공개된 경로만 선택하고, 힌트와 다시 시작은 항상 볼 수 있다. */
+.hint-ring { fill:var(--panel); stroke:var(--accent); stroke-width:4; stroke-dasharray:8 4; }
+.hint-stop .label { fill:var(--accent); font-weight:850; stroke:var(--panel); paint-order:stroke; stroke-width:5; }
+.kakao-node-label.is-hint { opacity:1; outline:3px dashed var(--accent); outline-offset:3px; }
+.mode.hint-mode:disabled { opacity:1; color:var(--accent); border:2px dashed var(--accent); }
+#review-note { padding:0 14px; word-break:keep-all; font-size:13px; }
+#review-note p { margin:0 0 10px; }
+.review-hint { background:var(--map); border-radius:10px; padding:14px; line-height:1.55; word-break:keep-all; }
+.review-hint strong { font-size:12px; color:var(--accent); }
+.hint-place { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:6px 0; font-weight:750; }
+.hint-place b { padding:3px 9px; border-radius:7px; background:var(--ink); color:var(--bg); }
+.review-hint small { font-size:12px; color:var(--muted); }
+#panel-result > .btn { margin:3px 12px 8px; width:calc(100% - 24px); font-size:12px; }
+#route-choices:not(:empty) { display:flex; gap:4px; background:var(--map); margin:0 12px 8px; padding:4px; border-radius:10px; }
+#route-choices button { background:transparent; color:var(--muted); font-weight:700; font-size:13px; flex:1; min-height:40px; border:0; border-radius:7px; }
+#route-choices button small { display:block; margin-top:3px; font-weight:500; font-size:11px; }
+#route-choices button[aria-pressed=true] { color:var(--accent); background:var(--panel); box-shadow:0 1px 4px #14241b15; }
+.review-route { font-size:13px; display:grid; gap:3px; overflow-wrap:anywhere; }
+.review-route strong::before { content:""; display:inline-block; width:18px; border-top:4px solid; margin:0 7px 3px 0; }
+.review-route.l-my strong::before { border-top-style:dashed; }
+.review-route + .review-route { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+.review-route > span { color:var(--ink); font-weight:650; font-variant-numeric:tabular-nums; }
+.review-route p { margin:0; color:var(--muted); font-size:12px; line-height:1.65; }
+.review-route p span { padding:1px 4px; background:var(--map); color:var(--ink); border-radius:4px; white-space:nowrap; font-size:11px; }
+
+/* Shared illustrations use the page theme even when the OS theme differs. */
+img.guide-icon{width:1.34em;height:1.34em;object-fit:contain;vertical-align:-.29em;flex:none;pointer-events:none;color-scheme:light}
+body.dark img.guide-icon{color-scheme:dark}
+.guide-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#game header .hud img.guide-icon{color-scheme:dark;width:20px;height:20px}
+body.dark #game header .hud img.guide-icon{color-scheme:light}
+.mode .guide-icon{width:26px;height:21px}
+.modes.pop .guide-icon{width:22px;height:18px}
+.mode small:empty{display:none}
+.mode .after-move{display:block;color:var(--muted);font-size:11px;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+.modes.pop .mode .after-move{grid-column:1/-1;color:var(--muted);white-space:normal;font-size:11px;font-weight:500}
+.modes.pop .mode{max-width:min(300px,80vw)}
+.modes.pop .mode span:not(.mode-symbol){position:static;grid-row:1;grid-column:2;width:auto;height:auto;clip:auto;overflow:visible;font-size:12px}
+.modes.pop .mode small:first-of-type{grid-row:1;grid-column:3}
+.modes.pop .mode:has(.after-move){row-gap:3px}
+.kakao-mode-chip .guide-icon{height:15px;width:18px}
+.wx .guide-icon{height:22px;width:22px;margin-left:2px}
+.sit-icons .guide-icon{height:46px;width:46px;margin:0 5px}
+.stars-big .guide-icon{width:34px;height:34px}
+.stars .guide-icon{width:17px;height:17px}
+.tut-box{max-height:75dvh;overflow:auto}
+#tut-text h3{font-size:16px;line-height:1.5;margin:3px 0 6px}
+.trip-sample,.trip-compare{padding:9px 10px;margin:8px 0;background:var(--bg);border-radius:10px;line-height:1.6;word-break:keep-all}
+.trip-compare>div{display:grid;grid-template-columns:auto 1fr;gap:0 7px;align-items:center;font-size:12px}
+.trip-compare span{text-align:right}
+.trip-compare small{grid-column:1/-1;color:var(--muted);font-size:12px;text-align:right}
+.trip-compare b .guide-icon{width:24px;height:20px}
+#tut-text small{color:var(--muted);font-size:12px}
+@media(max-width:760px){
+ .mode .after-move{font-size:11px}
+ .tutorial{bottom:0;padding-bottom:max(10px,env(safe-area-inset-bottom));max-height:100dvh}
+ .tut-box{max-height:calc(100dvh - 86px)}
+ .level-tile .wx .guide-icon{width:19px;height:19px}
+}
+.modes .direct-move{display:none}
+.modes.pop .direct-move{display:block;font-size:12px;line-height:1.5;color:var(--ink);padding:2px 5px;text-align:center}
+.modes.pop .mode{grid-template-columns:22px max-content minmax(0,1fr);max-width:100%;font-variant-numeric:tabular-nums}
+.modes.pop .mode small:first-of-type{text-align:right;white-space:normal;word-break:keep-all}
+.mode .move-quote,.mode .after-move{word-break:keep-all;line-height:1.45}
+.mode small em{font-style:normal;display:inline-block;white-space:nowrap}
+.mode small em+em::before{content:'· ';opacity:.65}
+.mode .after-move b{font-size:inherit;font-weight:600}
+.modes.pop{width:min(290px,90%);max-height:calc(100% - 16px);overflow:auto}
+.modes.pop .mode .after-move{grid-column:1/-1;text-align:right}
+@media(max-width:800px){
+ .modes-slot .mode{align-content:start;grid-template-rows:24px 20px auto auto;gap:2px;padding:8px 3px}
+ .modes-slot .mode .move-quote,.modes-slot .mode .after-move{font-size:11px;line-height:1.45;width:100%}
+ .modes-slot .mode .after-move{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+ .modes-slot .mode small em{display:block}
+ .modes-slot .mode small em+em::before{content:none}
+ .modes-slot .mode:not(:disabled) small{color:var(--ink)}
+ .modes-slot .mode:disabled{opacity:.72}
+ #selection-step{font-size:11px}
+}
+
+/* Screen-space text and tap zones. Only the schematic ROUTE map has this class. */
+#map.mobile-stops .station-target:not([role]){pointer-events:none}
+#map.mobile-stops .station-target:not([role]) .station-hit{pointer-events:none}
+#map.mobile-stops .station-target[role] .label{pointer-events:bounding-box}
+#map.mobile-stops .station-hit{vector-effect:non-scaling-stroke}
+#map.mobile-stops .label{font-size:14px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--map);stroke-width:4;stroke-linejoin:round}
+#map.mobile-stops .label.quiet{font-size:12px;font-weight:550;opacity:1;fill:var(--muted)}
+#map.mobile-stops .marker{r:calc(7 * var(--route-unit));stroke-width:calc(2 * var(--route-unit))}
+#map.mobile-stops .edge{vector-effect:non-scaling-stroke;stroke-width:1.6px}
+#map.mobile-stops .edge.done{stroke-width:2.6px}
+#tutorial .tut-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#tutorial .tut-skip{position:static;margin:0;background:transparent;color:var(--muted);padding:6px 8px;font-size:13px;min-height:42px;opacity:1}
+#tutorial .tut-skip:hover{color:var(--ink);background:var(--bg)}
+@media(max-width:800px){
+ #tutorial.tutorial{bottom:clamp(50px,12dvh,112px);padding-bottom:env(safe-area-inset-bottom)}
+ #tutorial .tut-box{max-height:calc(86dvh - 34px);padding:14px 16px 10px}
+ #tutorial .tut-actions{margin-top:6px}
+ .modes-slot .mode{grid-template-rows:22px auto auto auto;gap:1px;padding:6px 2px}
+ .modes-slot .mode .move-quote,.modes-slot .mode .after-move{font-size:11px;line-height:1.32;letter-spacing:-.025em}
+ .modes-slot .mode small em{display:inline-block}
+ .modes-slot .mode small em:last-of-type:nth-of-type(3),.modes-slot .mode .after-move b{display:block}
+ .modes-slot .mode .after-move{padding-top:2px;margin-top:2px}
+ .mode .guide-icon{height:18px}
+}
+
+/* 라운드 안내와 목표 */
+#game .mission-sub,.modal-box .goals,.mission-sub .goals li,.modal-box .goals li{opacity:1}
+.mission-sub .goals,.briefing-goals .goals,.finish-score .goals{
+  display:flex;flex-wrap:wrap;gap:3px 14px;line-height:1.55;margin:6px 0 0;color:var(--ink)
+}
+.goals li{word-break:keep-all;overflow-wrap:anywhere}
+#panel-mission .mission{display:flex;align-items:center;gap:6px;padding-bottom:2px}
+#panel-mission .mission-sub{margin-top:3px;padding-bottom:12px;word-break:keep-all}
+.briefing-goals:not(:empty){margin-top:14px}
+.briefing-goals .goals{font-size:13px}
+.modal-box .chips{gap:6px}
+.modal-box .chip{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.modal-box .sit-card .guide-icon{height:22px;width:22px}
+.modal-box .sit-card .chip{padding:6px 9px}
+#modal-body .briefing-route{margin:0 0 14px;font-size:16px;font-weight:700}
+#modal-body .help-list{padding:0;list-style:none}
+#modal-body .help-list li{line-height:1.55;margin-bottom:11px}
+.trip-compare kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 3px}
+.trip-compare>div{line-height:1.5;margin-top:5px}
+.trip-compare>div+div{border-top:1px solid var(--line);padding-top:5px}
+#tutorial .tut-box{line-height:1.5}
+#tutorial #tut-next{min-height:44px}
+#tutorial .tut-skip{min-height:44px}
+#log li{font-size:12px;line-height:1.55}
+#log small{font-size:12px}
+#game [role=tabpanel]:focus-visible{outline-offset:-3px}
+#game footer:not(.choosing) .modes-slot{display:none}
+#game footer.finished{display:none}
+#game footer.choosing:not(.blocked) .station-options{display:none}
+#selection-step:empty{display:none}
+#selection-step{font-size:12px;color:var(--ink);letter-spacing:0}
+#btn-clear-selection{min-height:40px;white-space:nowrap;padding:5px 8px}
+#game .mode .move-quote,#game .mode .after-move{font-variant-numeric:tabular-nums}
+/* 실제 지도는 역 옆 팝업 대신 기존 하단 수단 선택을 사용한다. */
+@media(min-width:801px){
+  #game:has(.kakao-active) footer.choosing{display:grid;padding:8px 14px;gap:5px}
+  #game:has(.kakao-active) .modes-slot .mode{min-height:54px}
+}
+/* 결과. 긴 피드백은 요약과 재도전 사이에서 필요할 때 펼친다. */
+.finish-score{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 18px}
+.finish-score .big-grade{margin:0;line-height:1.2;font-size:40px}
+.finish-score .stars-big{margin:0;line-height:1;text-align:left}
+.finish-score .goals{grid-column:1/-1}
+.finish-score .goals .hit{color:var(--ink)}
+.finish-numbers{font-variant-numeric:tabular-nums;font-weight:700;word-break:keep-all}
+.route-coach,#modal-body .route-coach{border-color:var(--line);padding-top:0}
+#modal-body .route-coach{margin-top:10px}
+.route-coach summary{cursor:pointer;min-height:44px;line-height:44px;color:var(--ink);font-size:13px}
+.route-coach summary .coach-heading{display:inline}
+.route-coach summary strong{font-size:13px}
+.route-coach summary small{margin-left:10px;font-size:12px}
+.route-coach .coach-section{padding:6px 0}
+.route-coach [data-coach-state]{line-height:1.45}
+#panel-result .result-body{padding-bottom:10px}
+#panel-result .result-body ul{font-size:12px;line-height:1.45}
+#panel-result .result-body li{gap:6px;flex-wrap:wrap}
+#panel-result .route-coach{margin-bottom:2px}
+#panel-compare .btn,#panel-result>.btn{min-height:42px}
+#modal:has(.finish-score,.review-hint,.route-coach,.goals,.briefing-route,#record-summary,.help-tabs) .modal-actions{margin-top:12px}
+/* 개인 기록 */
+#record-summary,#record-history{font-variant-numeric:tabular-nums}
+#record-summary h3,#record-history h3{margin-top:12px}
+#record-summary .record-list div,#record-history .record-list div{padding:6px 0;line-height:1.45}
+#record-summary .mode-counts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;font-size:13px}
+#record-summary .mode-counts div{gap:4px;flex-wrap:wrap}
+#record-summary .mode-counts div:nth-child(odd):last-child{grid-column:1/-1}
+#modal-body #record-summary p{margin:4px 0}
+#record-summary .move-count{display:inline-flex;align-items:center;gap:4px;margin-right:9px;white-space:nowrap}
+#modal-body #record-summary .stats-line{margin-top:12px;line-height:1.5;font-size:12px}
+#record-summary .badges{font-size:12px}
+.profile-name{gap:8px;overflow-wrap:anywhere}
+#recent{min-height:42px;flex-shrink:0}
+@media(max-width:800px){
+  #game footer{padding:8px 10px 10px;gap:5px}
+  #game footer .selection-header{min-height:26px;gap:2px 8px}
+  #game footer.choosing .selection-header{display:grid;grid-template-columns:minmax(0,1fr) auto;line-height:1.45}
+  #selection-step{grid-column:1;grid-row:2}
+  #btn-clear-selection{grid-column:2;grid-row:1/3;margin:0}
+  #selection-route{overflow-wrap:anywhere}
+  #panel-mission{padding-top:9px}
+  #panel-mission .mission,#panel-mission .mission-sub{padding-inline:12px}
+  #panel-mission .mission-sub{padding-bottom:9px}
+  #panel-mission .goals{gap:1px 10px;margin-top:2px}
+  #panel-mission .goals li{padding:0}
+  .modes-slot .mode{grid-template-rows:auto auto auto;align-content:start;row-gap:2px;padding:7px 2px}
+  .modes-slot .mode .mode-symbol{display:inline-flex;justify-content:flex-end;align-items:center}
+  .modes-slot .mode .mode-symbol,.modes-slot .mode span:not(.mode-symbol){grid-row:1}
+  .modes-slot .mode{grid-template-columns:auto auto;justify-content:center;column-gap:4px}
+  .modes-slot .mode span:not(.mode-symbol){text-align:left}
+  .modes-slot .mode small{grid-column:1/-1;white-space:normal}
+  .modes-slot .mode .guide-icon{width:22px}
+  .info-body{padding:0 12px 12px;gap:10px}
+  .info-grid>div{padding:6px 9px}
+  .info-legend{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;align-items:center}
+  .info-legend .eyebrow{grid-column:1/-1}
+  .info-legend span{overflow-wrap:anywhere}
+  #modal .modal-box{padding:18px 16px}
+  #modal .modal-box h2{margin-bottom:12px}
+  #modal-body .chips{margin:8px 0}
+  #modal-body .chip{padding:5px 8px}
+  #modal-body .msg{padding:8px 10px}
+  #modal .modal-actions{margin-top:14px}
+  #modal .modal-actions button{min-height:44px}
+  .profile-name{margin-bottom:5px}
+}

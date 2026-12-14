@@ -38,10 +38,15 @@ const KAKAO_LINE_NAMES = {
 };
 const KAKAO_MODE_ORDER = ['subway', 'bus', 'walk'];
 const KAKAO_MODE_INFO = {
-  subway: { icon: '🚇', name: '지하철' },
-  bus: { icon: '🚌', name: '버스', color: '#E8590C', style: 'shortdash' },
-  walk: { icon: '🚶', name: '도보', color: '#6B7280', style: 'shortdot' },
+  subway: { name: '지하철' },
+  bus: { name: '버스', color: '#E8590C', style: 'shortdash' },
+  walk: { name: '도보', color: '#6B7280', style: 'shortdot' },
 };
+// The map also loads on its own in the route preview. Only fixed local icons are used.
+function kakaoErrandPic(errand) {
+  const code=errand.icon?.codePointAt(0);
+  return ({0x1f4d3:'NOTE',0x1f5a8:'printer',0x1f48a:'medicine',0x1f4da:'BOOK'})[code] || 'parcel';
+}
 const KAKAO_PATH_COLORS = { done: '#1F2937', my: '#526E85', opt: '#963E48' };
 
 // 기존 SVG 지도 드래그/휠 이벤트가 카카오맵 조작과 충돌하지 않도록 한다.
@@ -56,6 +61,7 @@ function clearMapObjects(objects) {
 
 // game.js 전역 상태를 안전하게 읽는다. (테스트처럼 game.js 없이 실행될 때도 동작)
 function kakaoOverlayState() {
+  if (S?.guidance?.unlocked === false) return null;
   return typeof overlay !== 'undefined' && overlay ? overlay : null;
 }
 function kakaoUnavailableReason(quote) {
@@ -122,6 +128,7 @@ async function showKakaoMap() {
   await showGameNodes();
   // 끝난 라운드에서 실제 지도를 열면 경로 비교(최적 경로·내 경로)를 바로 보여 준다.
   if (request === mapRequest && !kakaoMapEl.classList.contains('hidden') && kakaoRoundFinished() &&
+      S.guidance?.unlocked !== false && (result.optimal?.steps || result.cheapest?.steps) &&
       !kakaoOverlayState() && typeof showCompare === 'function') {
     showCompare();
   }
@@ -391,14 +398,14 @@ function drawKakaoPaths() {
 
 // 결과 비교 화면이 처음 열릴 때 출발·도착과 두 경로가 모두 보이도록 범위를 맞춘다.
 function fitKakaoReview(review) {
-  const key = `${S.sessionId}:${S.path.length}`;
+  const key = `${S.sessionId}:${S.path.length}:${review.key || 'optimal'}`;
   if (kakaoFittedOverlay === key) return;
   kakaoFittedOverlay = key;
   const bounds = new kakao.maps.LatLngBounds();
   const ids = new Set([S.start, S.dest]);
   [...(review.my || []), ...(review.opt || [])].forEach((step) => { ids.add(step.from); ids.add(step.to); });
   const finalResult = typeof result !== 'undefined' ? result : null;
-  if (finalResult?.optimal?.steps) finalResult.optimal.steps.forEach((step) => { ids.add(step.from); ids.add(step.to); });
+  finalResult?.[review.key || 'optimal']?.steps?.forEach((step) => { ids.add(step.from); ids.add(step.to); });
   let count = 0;
   ids.forEach((id) => { const p = nodePositions.get(id); if (p) { bounds.extend(p); count++; } });
   if (count > 1) kakaoMapInstance.setBounds(bounds);
@@ -433,7 +440,7 @@ function drawKakaoModeBadges() {
       const color = mode === 'subway' ? kakaoModeStyle('subway', subwayEdge?.lineId).color : KAKAO_MODE_INFO[mode].color;
       labels.push(`${KAKAO_MODE_INFO[mode].name} ${quote.time}분${reason ? ` (${reason})` : ''}`);
       return `<span class="kakao-mode-chip${reason ? ' is-off' : ''}" style="--chip:${color}">` +
-        `${KAKAO_MODE_INFO[mode].icon}${kakaoEscape(quote.time)}</span>`;
+        `<img class="guide-icon" src="/assets/guide/${mode}.svg" alt="${KAKAO_MODE_INFO[mode].name}">${kakaoEscape(quote.time)}</span>`;
     }).join('');
     badge.title = `${target.name} · ${labels.join(' · ')}`;
     badge.setAttribute('aria-label', `${target.name}(으)로 이동, ${labels.join(', ')}`);
@@ -463,15 +470,29 @@ function styleNodeLabels() {
     const node = S.nodes[id];
     const errand = S.errand?.node === id ? S.errand : null;
     const name = node.name;
-    element.textContent = errand ? `${errand.icon} ${name}${errand.done ? ' ✔' : ''}` : name;
+    element.replaceChildren();
+    element.textContent = name;
+    if (errand) {
+      const icons = [kakaoErrandPic(errand)];
+      if (errand.done) icons.push('check');
+      for (const key of icons) {
+        const icon = document.createElement('img');
+        icon.className = 'guide-icon';
+        icon.src = '/assets/guide/' + key + '.svg';
+        icon.alt = key === 'check' ? '완료' : '심부름';
+        element.appendChild(icon);
+      }
+    }
     const current = id === S.cur;
     const selected = id === sel;
+    const hinted = kakaoRoundFinished() && result.hintDetail?.from === id;
     const canSelect = reachable.has(id) && !busy;
     const classes = ['kakao-node-label'];
     if (id === S.start) classes.push('is-start');
     if (id === S.dest) classes.push('is-dest');
     if (current) classes.push('is-current');
     if (selected) classes.push('is-selected');
+    if (hinted) classes.push('is-hint');
     if (canSelect) classes.push('is-reachable');
     else if (!current) classes.push('is-disabled');
     if (visited.has(id) && !current) classes.push('is-visited');
@@ -480,9 +501,9 @@ function styleNodeLabels() {
     element.className = classes.join(' ');
 
     const lines = (node.lineIds || []).map((lineId) => KAKAO_LINE_NAMES[lineId] || lineId).join('·');
-    const role = [id === S.start ? '출발' : '', id === S.dest ? '도착' : '', node.isTransfer ? '환승역' : ''].filter(Boolean).join(', ');
+    const role = [hinted ? '힌트 지점' : '', id === S.start ? '출발' : '', id === S.dest ? '도착' : '', node.isTransfer ? '환승역' : ''].filter(Boolean).join(', ');
     element.setAttribute('aria-label', [errand ? `${name}, 경유지, ${errand.goal}${errand.done ? ', 완료' : ''}` : name, role, lines].filter(Boolean).join(', '));
-    element.title = current ? '현재 위치' : canSelect ? '클릭하여 이동할 역 선택' : '현재 위치에서는 직접 이동할 수 없는 역';
+    element.title = hinted ? '힌트 지점' : current ? '현재 위치' : canSelect ? '클릭하여 이동할 역 선택' : '현재 위치에서는 직접 이동할 수 없는 역';
     if (lines) element.title = `${lines} · ${element.title}`;
     if (errand) element.title = `${errand.goal}${errand.done ? ' (완료)' : ''} · ${element.title}`;
     element.setAttribute('aria-disabled', String(!canSelect));
@@ -547,7 +568,7 @@ function updateKakaoLegend() {
   if (modes.has('bus')) rows.push(swatch(KAKAO_MODE_INFO.bus.color, 'dash', '버스'));
   if (modes.has('walk')) rows.push(swatch(KAKAO_MODE_INFO.walk.color, 'dot', '도보'));
   if (kakaoOverlayState()) {
-    rows.push(swatch(KAKAO_PATH_COLORS.opt, 'solid thick', '최적 경로'));
+    rows.push(swatch(KAKAO_PATH_COLORS.opt, 'solid thick', kakaoOverlayState().label || '최적 경로'));
     rows.push(swatch(KAKAO_PATH_COLORS.my, 'dash', '내 경로'));
   } else {
     rows.push(swatch(KAKAO_PATH_COLORS.done, 'solid thick', '지나온 구간'));

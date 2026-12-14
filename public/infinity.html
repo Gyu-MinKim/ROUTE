@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROUTE / INFINITY</title>
+<link rel="stylesheet" href="/infinity.css">
+<script defer src="/infinity-art.js"></script>
+<link rel="stylesheet" href="/scenic-ui.css">
+<script defer src="/scenic-ui.js"></script>
+<script defer src="/infinity.js"></script>
+<script type="module" src="/city.mjs"></script>
+<script defer src="/experience.js"></script>
+</head>
+<body class="infinity">
+<header class="app-bar">
+  <a class="brand-word" href="/" aria-label="ROUTE 홈">ROUTE</a>
+  <div id="context"></div>
+  <div id="resources"></div>
+  <nav aria-label="INFINITY 메뉴"><button id="help" aria-label="도움말" title="도움말">?</button><button id="settings">설정</button></nav>
+</header>
+<div id="error" role="alert" hidden></div>
+<main aria-live="polite">저장한 도전을 확인하고 있어요…</main>
+<template id="intro-map">
+  <div class="home-map">
+    <svg xmlns="http://www.w3.org/2000/svg" style="--paper:#fffdf7;--ink:#242426;--blue:#416e9e;--green:#507c67;--accent:#792d42;color:var(--ink)" viewBox="0 0 440 410" role="img"><title>무한대 노선도</title>
+        <defs><pattern id="dot" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="currentColor"/></pattern></defs>
+        <rect width="100%" height="100%" fill="url(#dot)" opacity=".23"/>
+        <path d="M0 329 Q98 300 170 340 T440 300" fill="none" stroke="var(--blue)" opacity=".22" stroke-width="30"/>
+        <g fill="none" stroke-width="10" stroke-linejoin="round">
+          <path stroke="var(--green)" d="M16 154H140L276 290H424"/>
+          <path stroke="var(--blue)" d="M16 290H164L300 154H424"/>
+          <path stroke="var(--accent)" d="M220 184C182 146 158 100 118 100C72 100 34 138 34 184S72 268 118 268C158 268 182 222 220 184C258 146 282 100 322 100C368 100 406 138 406 184S368 268 322 268C282 268 258 222 220 184Z"/>
+        </g>
+        <g fill="var(--paper)" stroke="var(--ink)" stroke-width="5">
+          <circle cx="140" cy="154" r="10"/><circle cx="300" cy="154" r="10"/><circle cx="164" cy="290" r="10"/><circle cx="276" cy="290" r="10"/><circle cx="220" cy="234" r="10"/><circle cx="34" cy="184" r="10"/><circle cx="406" cy="184" r="10"/><circle cx="118" cy="100" r="10"/><circle cx="322" cy="100" r="10"/><circle cx="220" cy="184" r="10"/>
+        </g>
+        <g fill="currentColor" text-anchor="middle" font-size="16" font-weight="700">
+          <text x="108" y="200">서문</text><text x="220" y="142">중앙역</text><text x="332" y="200">동문</text>
+        </g>
+      </svg>
+  </div>
+</template>
+<dialog id="ranking" aria-labelledby="rank-title">
+  <form method="dialog" class="pair"><h2 id="rank-title">INFINITY 랭킹</h2><button aria-label="랭킹 닫기">닫기</button></form>
+  <div class="choices">
+    <button id="rank-normal">일반 도전</button>
+    <button id="rank-daily">일일 도전</button>
+  </div>
+  <label id="rank-day" hidden>한국 시간 기준 <input type="date" id="rank-date" aria-label="일일 도전 날짜"></label>
+  <section id="rank-list" aria-live="polite"></section>
+  <p class="note">첫 완주부터 최고 기록을 올려요. 완주 구간 수, 의뢰 수, 짧은 소요 시간 순으로 비교해요. 동점은 공동 순위예요.</p>
+</dialog>
+<dialog id="journal" aria-labelledby="journal-title">
+  <form method="dialog" class="pair">
+    <h2 id="journal-title">탐험 도감</h2>
+    <button autofocus>닫기</button>
+  </form>
+  <p>다음 도전의 능력치는 그대로예요.</p>
+  <div id="journal-list" aria-live="polite"></div>
+</dialog>
+<dialog id="service-dialog" aria-labelledby="service-title" aria-describedby="service-text service-note">
+  <h2 id="service-title"></h2>
+  <p id="service-text"></p>
+  <p id="service-note"></p>
+  <form method="dialog" class="pair">
+    <button autofocus>취소</button>
+    <button type="button" class="primary" id="use-service">이용하기</button>
+  </form>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <h2 id="settings-title">설정</h2>
+  <p>화면 설정은 ROUTE와 INFINITY에 함께 적용돼요.</p>
+  <label class="setting">다크 모드<input id="dark-mode" type="checkbox"></label>
+  <label class="setting">애니메이션 줄이기<input id="motion" type="checkbox"></label>
+  <label class="setting">새 도전을 시작할 때 튜토리얼 보기<input id="auto-tutorial" type="checkbox" checked></label>
+  <form method="dialog" class="pair">
+    <button id="replay-tutorial" type="button">튜토리얼 보기</button>
+    <button class="primary">닫기</button>
+  </form>
+</dialog>
+<dialog id="tutorial" aria-labelledby="tutorial-title">
+  <div class="tutorial-heading">
+    <b id="tutorial-title">INFINITY 연습 <span id="tutorial-progress"></span></b>
+    <button id="tutorial-skip">건너뛰기</button>
+  </div>
+  <section>
+    <h2 tabindex="-1">도착역 선택</h2>
+    <p>시청 → 동문 · 제한 시간 13분</p>
+    <div class="practice-map">
+      <div class="practice-track" aria-hidden="true">
+        <i class="line-north"></i><i class="line-south"></i>
+        <i class="line-west"></i><i class="line-center"></i><i class="line-east"></i>
+      </div>
+      <span class="practice-stop">북광장</span>
+      <span class="practice-stop current"><b>현재</b>시청</span>
+      <button class="practice-stop" id="practice-goal"><b>도착</b>동문</button>
+      <span class="practice-stop">중앙역</span>
+      <span class="practice-stop">시장</span>
+      <span class="practice-stop">상업지</span>
+    </div>
+    <p class="practice-note">도전 기록에 영향 없음</p>
+  </section>
+  <section hidden>
+    <h2 tabindex="-1">이동 수단 선택</h2>
+    <div class="practice-route"><b>시청</b><span></span><b>동문</b></div>
+    <div id="practice-modes" role="group" aria-label="이동 수단"></div>
+    <div id="practice-budget" class="practice-summary" aria-live="polite"></div>
+  </section>
+  <section hidden>
+    <h2 tabindex="-1">보상 선택</h2>
+    <p id="practice-arrival"></p>
+    <div class="practice-rewards" role="group" aria-label="완주 보상">
+      <button id="practice-cash"><small>즉시 보급</small><b><img src="/assets/guide/bonus-CASH.svg" class="guide-icon" alt=""> 교통비</b>자금 +800원</button>
+      <button id="practice-transfer"><small>도전 내내 유지</small><b><img src="/assets/guide/perk-TRANSFER.svg" class="guide-icon" alt=""> 환승 기술</b>환승 3분 → 1분</button>
+    </div>
+    <div id="practice-carry" class="practice-summary" aria-live="polite"></div>
+  </section>
+  <div class="pair" id="practice-actions" hidden>
+    <button id="tutorial-prev">이전</button>
+    <button class="primary" id="tutorial-next"></button>
+  </div>
+  <label class="setting"><input type="checkbox" id="hide-tutorial">다음부터 자동으로 표시하지 않기</label>
+</dialog>
+<dialog id="rules" aria-labelledby="rules-title">
+  <h2 id="rules-title">도움말</h2>
+  <div class="study" aria-label="이동 순서"><span><img src="/assets/guide/reachable.svg" class="guide-icon" alt="">역 선택</span>→<span><img src="/assets/guide/bus.svg" class="guide-icon" alt="">수단 비교</span>→<span><img src="/assets/guide/check.svg" class="guide-icon" alt="">이동 확정</span></div>
+  <p>테두리가 강조된 역이나 목록에서 고르세요. 생각하는 동안에는 시간이 흐르지 않아요. <b>확정한 이동은 되돌릴 수 없어요.</b></p>
+  <p>필수 경유지가 있으면 꼭 들러서 시간 안에 도착하세요. 선택 의뢰는 경유지에 들른 뒤 완주하면 보상을 받아요. 목적지까지 갈 수 있는 길이 없으면 도전이 끝나요.</p>
+  <details class="rule-deep"><summary>교통비와 체력</summary>
+  <p>버스는 1,500원, 지하철은 1,550원이에요. 탈 때마다 환승 시간이 30분으로 바뀌고, 걸은 만큼 줄어요. 시간이 남아 있으면 같은 수단도 무료로 환승할 수 있어요. 환승에는 기본 3분이 걸려요.</p>
+  <p>날씨와 교통 상황은 출발할 때를 기준으로 해요. 체력은 이때의 기본 이동 시간에 따라 도보 100%, 버스 30%, 지하철 15%만큼 써요. 소수점은 올리고, 한 번에 최소 1분과 체력 1을 써요.</p>
+  </details><h3>다음 구간</h3>
+  <p>완주하면 교통비를 받고 체력을 <span id="recovery"></span>회복해요. 최대 7,500원과 체력 100까지 가져갈 수 있어요. 고른 보상은 다음 구간부터 적용돼요.</p>
+  <p>지구의 마지막 구간을 완주하면 귀환하거나 계속 갈 수 있어요. 어느 쪽이든 완주 기록은 남아요.</p>
+  <section id="district-rules" hidden>
+    <h3>지구 탐험과 구조권</h3>
+    <div class="study"><span><img src="/assets/guide/star.svg" class="guide-icon" alt="">탐험지 경유</span>→<span><img src="/assets/guide/flag.svg" class="guide-icon" alt="">구간 완주</span>→<span><img src="/assets/guide/RESCUE.svg" class="guide-icon" alt="">구조권 1장</span></div>
+    <p>구조권은 한 도전에 한 번 받아요. 이동 후 목적지까지 갈 수 없으면 자동으로 사용해 그 구간을 처음부터 다시 시작해요.</p>
+    <p>구조권을 쓰지 못하고 실패하면 첫 구간부터 새로 시작해요. 새 도전에는 이전 도전의 특성과 자원이 이어지지 않아요. 개인 기록은 남아요.</p>
+  </section>
+  <section id="facility-rules" hidden>
+    <details class="rule-deep"><summary>구간 난이도와 계약</summary>
+    <p>두 번째 지구부터 시간과 완주 보급이 더 빠듯해져요. 세 번째 지구부터는 이동할 때마다 체력을 더 써요. 미션에 적힌 기본 보급과 이동 수단별 실제 소모량을 확인하세요.</p>
+    <p>지구마다 구간 수와 통행 조건이 달라요. 정예 계약에서는 경유지가 필수인지 확인하세요. 우회가 부담스럽다면 일반 계약을 고르세요.</p>
+    <p>다음 구간의 제한 시간과 사건을 먼저 살펴보세요. 완주할 수 없다고 표시된 조합은 보상이나 계약, 지구를 바꿔야 출발할 수 있어요.</p>
+    </details><h3>시설과 비밀 노선</h3>
+    <b>휴식 예시 · 4분 사용</b>
+    <div class="study"><span><img src="/assets/guide/clock.svg" class="guide-icon" alt="">남은 시간<br>18분 → 14분</span><span><img src="/assets/guide/heart.svg" class="guide-icon" alt="">체력<br>89 → 100</span></div>
+    <p>상점은 교통비, 휴식처는 시간을 써서 체력을 회복해요. 이용은 선택이에요. 남은 시간과 교통비, 통제 시각을 먼저 확인하세요.</p>
+    <b><img src="/assets/guide/switch.svg" class="guide-icon" alt=""> 스위치 방문 예시</b><div class="study"><span><svg viewBox="0 0 120 40" aria-hidden="true">
+<path class="shut" d="M12 20H108"/><circle cx="12" cy="20" r="8"/><circle cx="108" cy="20" r="8"/>
+<circle class="" cx="60" cy="20" r="12"/><image href="/assets/guide/lock.svg" x="52" y="12" width="16" height="16"/></svg>
+방문 전 · 잠금</span>→<span><svg viewBox="0 0 120 40" aria-hidden="true">
+<path class="" d="M12 20H108"/><circle cx="12" cy="20" r="8"/><circle cx="108" cy="20" r="8"/>
+<circle class="activated" cx="60" cy="20" r="12"/><image href="/assets/guide/check.svg" x="52" y="12" width="16" height="16"/></svg>
+방문 후 · 개방</span></div>
+    <p>스위치 역에서 비밀 노선이 열려요. 열린 길을 실제로 지나고 지구를 돌파하면 새로운 지구를 선택할 수 있어요.</p>
+    <h3>특성 조합</h3>
+    <p>예시 · <img src="/assets/guide/perk-TRANSFER.svg" class="guide-icon" alt=""> 환승 기술 + <img src="/assets/guide/perk-INTERCHANGE.svg" class="guide-icon" alt=""> 연결 운행<br>환승 추가 시간이 1분에서 0분으로 줄어요. 적용 중인 조합은 정보 탭에서 확인하세요.</p>
+  </section>
+  <p class="note">역 선택 후 1 도보 · 2 버스 · 3 지하철 · Enter 이동 확정 · Esc 선택 취소</p>
+  <form method="dialog"><button class="primary">닫기</button></form>
+</dialog>
+<template id="scenic-template">
+<section id="scenic" aria-label="노선도">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+  <defs>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.25"/><path d="M12 6.6v5.9l3.8 2.1"/>
+    </symbol>
+    <symbol id="purse" viewBox="0 0 24 24">
+      <path d="M3 8V6a2 2 0 0 1 1.7-2L17 2.7v4M21 10V8.8c0-1.2-.8-2-2-2H5Q3 6.8 3 5.5v12.7c0 1.3.9 2.1 2.2 2.1H19a2 2 0 0 0 2-2V17"/>
+      <path d="M21.5 10.6H17a2.8 2.8 0 0 0 0 5.6h4.5z"/><path d="M17.8 13.4h.1"/>
+    </symbol>
+    <symbol id="heart" viewBox="0 0 24 24">
+      <path d="M12 20.6C10.1 19.1 2.2 13.3 2.2 8.4c0-5.8 6.9-7.4 9.8-2.4 2.9-5 9.8-3.4 9.8 2.4 0 4.9-7.9 10.7-9.8 12.2Z"/>
+    </symbol>
+    <symbol id="walk" viewBox="0 0 24 24">
+      <circle cx="14" cy="3.6" r="1.6"/><path d="m5.5 12.4 1.4-3.5 5-1.9 3.1 4.5 4.1 1.2M12 7l-1.7 6.6 4 2.4 1.9 5.8m-6-8.1-1.7 5.1L5 22"/>
+    </symbol>
+    <symbol id="bus" viewBox="0 0 24 24">
+      <rect x="4.2" y="2.6" width="15.6" height="16.4" rx="3.5"/>
+      <path d="M4.5 6.3h15m-15 6.9h15M7 19v2.5m10-2.5v2.5m-9.4-5.4h1m6.8 0h1M2 9v2m20-2v2"/>
+    </symbol>
+    <symbol id="subway" viewBox="0 0 24 24">
+      <rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 6h14M5 12h14M8 15h.2m7.6 0h.2m-7.5 3-3 4m10-4 3 4M7 20.5h10"/>
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18l-6-6m6 6-6 6"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="enlarge" viewBox="0 0 24 24"><circle cx="10.2" cy="10.2" r="7.2"/><path d="m16 16 5 5M7 10h6.4M10.2 6.8v6.4"/></symbol>
+    <symbol id="fit" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="2.7"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1 6M3 4.6V10h5.4"/></symbol>
+  </defs>
+</svg>
+<div role="region" id="map" aria-label="중앙지구 노선도" aria-describedby="location">
+  <div id="world">
+    <canvas id="city" aria-hidden="true"></canvas>
+
+    <svg id="lines" xmlns="http://www.w3.org/2000/svg" aria-label="역 선택"></svg>
+  </div>
+</div>
+<header>
+  <button id="hud" aria-label="남은 자원과 구간 정보" aria-haspopup="dialog">
+    <span><svg aria-hidden="true"><use href="#clock"/></svg><span class="sr">남은 시간</span><b id="minutes"></b></span>
+    <span><svg aria-hidden="true"><use href="#purse"/></svg><span class="sr">교통비</span><b id="money"></b></span>
+    <span><svg class="heart" aria-hidden="true"><use href="#heart"/></svg><span class="sr">체력</span><b id="energy"></b></span>
+  </button>
+<div id="notices">
+  <button id="cue" hidden aria-haspopup="dialog"></button>
+  <button id="facility" hidden aria-haspopup="dialog"></button>
+</div>
+  <button id="menu" aria-label="메뉴" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#more"/></svg></button>
+</header>
+<div id="location" class="sr" role="status"></div>
+
+<dialog id="options" aria-label="메뉴">
+  <button id="brief" aria-haspopup="dialog"></button>
+  <button class="dismiss" aria-label="메뉴 닫기"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  <div class="tools">
+    <button id="zoom"><svg aria-hidden="true"><use href="#enlarge"/></svg>확대</button>
+    <button id="reset"><svg aria-hidden="true"><use href="#fit"/></svg>전체 지도</button>
+  </div>
+  <button id="view-details">미션 · 특성 · 이동 기록</button>
+  <button id="view-sites">현재 역 시설</button>
+  <button data-journal>탐험 도감</button>
+  <button data-ranking>랭킹</button>
+  <div class="tools"><button data-open="help">도움말</button><button data-open="settings">설정</button></div>
+  <a id="leave" href="/">저장 후 나가기</a>
+  <button id="abandon">도전 포기</button>
+</dialog>
+<dialog id="scenic-details" aria-labelledby="scenic-title">
+  <div class="heading">
+    <h1 id="scenic-title"></h1>
+    <button class="dismiss" aria-label="닫기"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <div id="scenic-body"></div>
+</dialog>
+<dialog id="transport" aria-labelledby="journey">
+  <div class="heading">
+    <h1 id="journey"><span id="from"></span><svg aria-label="에서" role="img"><use href="#arrow"/></svg><span id="to"></span></h1>
+    <button class="dismiss" id="cancel" aria-label="닫기"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <p id="leg-note" hidden></p>
+  <p id="estimate" role="status" hidden></p>
+  <div id="modes" role="group" aria-label="이동 수단"></div>
+  <button id="move" class="primary" disabled>이동 확정</button>
+</dialog>
+</section>
+</template>
+</body>
+</html>

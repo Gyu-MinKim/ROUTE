@@ -36,10 +36,18 @@
       </div>
     </div>
     <div class="mode-collection">
-      <button class="mode-entry" id="btn-week"><strong>일주일 등교</strong><small>월요일부터 금요일까지 5일 연속</small></button>
+      <button class="mode-entry" id="btn-week"><strong>일주일 등교</strong><small>월요일부터 금요일까지 등교하기</small></button>
       <button class="mode-entry" id="btn-endless"><strong>무한 모드</strong><small>라운드마다 새 지도</small></button>
-      <button class="mode-entry" id="btn-campaign"><strong>상황별 캠페인</strong><small>비 오는 날 · 촉박한 팀플 · 지하철 파업</small></button>
+      <button class="mode-entry" id="btn-campaign"><strong>상황별 캠페인</strong><small>비 오는 날 · 팀플 · 지하철 파업</small></button>
     </div>
+    <nav class="saved-links" aria-label="기록과 도전">
+      <button class="btn quiet" id="btn-records">개인 기록</button>
+      <!-- infinity-entry -->
+      <div id="challenges" class="hidden">
+        <a class="btn quiet" href="/infinity.html?mode=daily">일일 도전</a>
+        <a class="btn quiet" href="/infinity.html?view=ranking">랭킹 보기</a>
+      </div>
+    </nav>
     <div class="home-bottom hidden"><span id="stats"></span></div>
   </div>
 </section>
@@ -63,9 +71,9 @@
     <h1 class="app-title" id="game-context">ROUTE</h1>
     <div class="app-actions">
       <div class="hud" aria-label="남은 시간과 자금">
-        <span title="남은 시간">⏱ <b id="hud-time">--</b></span>
+        <span title="남은 시간"><img class="guide-icon" src="/assets/guide/clock.svg" alt="남은 시간"> <b id="hud-time">--</b></span>
         <span class="sep" aria-hidden="true"></span>
-        <span title="남은 자금">💰 <b id="hud-res">-</b></span>
+        <span title="남은 자금"><img class="guide-icon" src="/assets/guide/wallet.svg" alt="남은 자금"> <b id="hud-res">-</b></span>
       </div>
       <div class="hud-btns">
         <button class="icon" id="btn-subway" title="지하철 노선도" aria-label="지하철 노선도"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg></button>
@@ -91,10 +99,10 @@
         <p id="move-warning" class="move-warning hidden" role="status"></p>
         <button class="btn giveup" id="btn-giveup">라운드 포기</button>
       </div>
-      <div class="zoom-btns">
-        <button class="icon" id="z-in" title="확대">+</button>
-        <button class="icon" id="z-out" title="축소">−</button>
-        <button class="icon" id="z-reset" title="전체 보기">⤢</button>
+      <div class="zoom-btns" role="group" aria-label="지도 확대 및 축소">
+        <button class="icon" id="z-in" title="확대" aria-label="지도 확대" aria-controls="map">+</button>
+        <button class="icon" id="z-out" title="축소" aria-label="지도 축소" aria-controls="map">−</button>
+        <button class="icon" id="z-reset" title="전체 보기" aria-label="지도 전체 보기" aria-controls="map">⤢</button>
       </div>
       <div class="location-btns"><button class="btn small" id="btn-locate">내 위치</button><button class="btn small" id="btn-destination">목적지</button></div>
       <div class="map-attrib hidden" id="map-attrib"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
@@ -105,10 +113,10 @@
         <button type="button" role="tab" id="tab-mission" data-tab="mission" aria-controls="panel-mission">미션</button>
         <button type="button" role="tab" id="tab-info" data-tab="info" aria-controls="panel-info">정보</button>
         <button type="button" role="tab" id="tab-log" data-tab="log" aria-controls="panel-log">기록</button>
-        <button type="button" role="tab" id="tab-result" data-tab="result" aria-controls="panel-result" class="hidden">결과</button>
+        <button type="button" role="tab" id="tab-result" data-tab="result" aria-controls="panel-result panel-compare" class="hidden">결과</button>
       </div>
-      <div class="panel" id="panel-mission">
-        <button type="button" class="panel-title" aria-expanded="true">◎ 미션</button>
+      <div class="panel" id="panel-mission" role="tabpanel" aria-labelledby="tab-mission" tabindex="0">
+        <button type="button" class="panel-title" aria-expanded="true">미션</button>
         <div class="mission" id="mission">-</div>
         <svg class="school" viewBox="0 0 300 90" aria-hidden="true">
           <g fill="#8D9B82"><circle cx="30" cy="62" r="20"/><circle cx="60" cy="68" r="16"/><circle cx="240" cy="68" r="16"/><circle cx="272" cy="62" r="20"/></g>
@@ -122,7 +130,7 @@
         </svg>
         <div class="mission-sub" id="mission-sub"></div>
       </div>
-      <div class="panel" id="panel-info">
+      <div class="panel" id="panel-info" role="tabpanel" aria-labelledby="tab-info" tabindex="0">
         <button type="button" class="panel-title" aria-expanded="true">정보</button>
         <div class="info-body">
           <div class="info-stam"><div class="info-row"><span>체력</span><b id="hud-stam">-</b></div><i class="stam-bar"><i id="stam-fill"></i></i></div>
@@ -134,43 +142,44 @@
           </dl>
           <div class="info-legend" aria-label="지도 범례">
             <span class="eyebrow">범례</span>
-            <span><i class="lg-dot cur"></i>현재 위치</span><span><i class="lg-dot reach"></i>이동 가능</span><span>⚑ 목적지</span>
-            <span><i class="lg-line subway"></i>🚇 지하철 (호선 색)</span><span><i class="lg-line bus"></i>🚌 버스</span><span><i class="lg-line walk"></i>🚶 도보</span>
-            <span class="muted">역을 누르면 수단 카드에 소요 시간(분)이 나와요</span>
+            <span><i class="lg-dot cur"></i>현재 위치</span><span><i class="lg-dot reach"></i>이동 가능</span><span><img class="guide-icon" src="/assets/guide/flag.svg" alt=""> 목적지</span>
+            <span><i class="lg-line subway"></i><img class="guide-icon" src="/assets/guide/subway.svg" alt=""> 지하철 (호선 색)</span><span><i class="lg-line bus"></i><img class="guide-icon" src="/assets/guide/bus.svg" alt=""> 버스</span><span><i class="lg-line walk"></i><img class="guide-icon" src="/assets/guide/walk.svg" alt=""> 도보</span>
           </div>
         </div>
       </div>
-      <div class="panel" id="panel-log">
+      <div class="panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log" tabindex="0">
         <button type="button" class="panel-title" aria-expanded="true">내 이동 기록</button>
         <ol id="log"></ol>
       </div>
-      <div class="panel hidden" id="panel-result">
-        <button type="button" class="panel-title" aria-expanded="true">✔ 도착 결과</button>
+      <div class="panel hidden" id="panel-result" role="tabpanel" aria-labelledby="tab-result" tabindex="0">
+        <button type="button" class="panel-title" aria-expanded="true">도착 결과</button>
+        <div id="review-note"></div>
         <div class="result-body">
           <ul id="result-list"></ul>
           <div class="grade" id="grade">-</div>
         </div>
         <div class="route-coach" data-coach-feedback aria-live="polite"></div>
       </div>
-      <div class="panel hidden" id="panel-compare">
-        <button type="button" class="panel-title" aria-expanded="true">⇄ 경로 비교</button>
-        <div class="legend"><span class="l-opt">━ 최적 경로</span><span class="l-my">┅ 나의 경로</span></div>
-        <div id="compare-text"></div>
-        <button class="btn" id="btn-replay">↻ 최적 경로 재생하기</button>
-        <button class="btn" id="btn-retry">↺ 같은 지도 재도전</button>
+      <div class="panel hidden" id="panel-compare" role="tabpanel" aria-labelledby="tab-result" tabindex="0">
+        <button type="button" class="panel-title" aria-expanded="true">경로 비교</button>
+        <div id="route-choices" role="group" aria-label="지도에 표시할 경로"></div>
+        <div id="compare-text" aria-live="polite"></div>
+        <button class="btn" id="btn-replay">최적 경로 재생하기</button>
+        <button class="btn" id="btn-retry">같은 지도 재도전</button>
         <button class="btn primary" id="btn-next">다음 라운드 ›</button>
       </div>
     </aside>
   </main>
 
   <footer>
-    <div class="selection-header"><span class="eyebrow" id="selection-step">01 / 역 선택</span><strong id="selection-route">이동할 역을 선택하세요</strong><button class="btn quiet small hidden" id="btn-clear-selection">선택 취소</button></div>
+    <div class="selection-header"><span class="eyebrow" id="selection-step"></span><strong id="selection-route" aria-live="polite">역 선택</strong><button class="btn quiet small hidden" id="btn-clear-selection">선택 취소</button></div>
     <div id="station-options" class="station-options" role="group" aria-label="이동 가능한 역"></div>
     <div id="modes-slot" class="modes-slot">
       <div class="modes" role="group" aria-label="이동 수단 (누르면 바로 이동)">
-        <button class="mode" data-mode="subway">🚇<span>지하철</span></button>
-        <button class="mode" data-mode="bus">🚌<span>버스</span></button>
-        <button class="mode" data-mode="walk">🚶<span>도보</span></button>
+        <span class="direct-move" id="move-rule">누르면 바로 이동 · 되돌리기 불가</span>
+        <button class="mode" data-mode="subway"><img class="guide-icon" src="/assets/guide/subway.svg" alt=""><span>지하철</span></button>
+        <button class="mode" data-mode="bus"><img class="guide-icon" src="/assets/guide/bus.svg" alt=""><span>버스</span></button>
+        <button class="mode" data-mode="walk"><img class="guide-icon" src="/assets/guide/walk.svg" alt=""><span>도보</span></button>
       </div>
     </div>
   </footer>
@@ -179,7 +188,7 @@
   <div id="subway" class="overlay hidden">
     <div class="overlay-box" role="dialog" aria-modal="true" aria-label="지하철 노선도" tabindex="-1">
       <div class="overlay-head">
-        <b>🗺 지하철 노선도</b>
+        <b><img class="guide-icon" src="/assets/guide/map.svg" alt=""> 지하철 노선도</b>
         <div class="tabs">
           <button class="tab sel" data-tab="round">이번 라운드</button>
           <button class="tab" data-tab="metro">수도권 (참고)</button>
@@ -204,24 +213,26 @@
 <!-- 튜토리얼 -->
 <div id="tutorial" class="tutorial hidden">
   <div class="tut-box">
-    <div id="tut-text"></div>
+    <div id="tut-text" aria-live="polite" aria-atomic="true"></div>
     <div class="tut-actions">
-      <button class="btn small" id="tut-next">다음</button>
+      <button class="tut-skip" id="tut-skip" aria-label="튜토리얼 건너뛰기">건너뛰기</button>
+      <button class="btn small" id="tut-next" aria-describedby="tut-text">다음</button>
     </div>
   </div>
-  <button class="tut-skip" id="tut-skip">튜토리얼 건너뛰기 ✕</button>
 </div>
 
 <div id="ui-notice" class="ui-notice hidden" role="status" aria-live="polite"></div>
 <!-- 카카오맵 JavaScript SDK -->
-<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=e391418a0c006300e0593a7360180734&autoload=false"></script>
+<!-- External SDK omitted in this local archive -->
 
 <!-- 기존 JavaScript -->
 <script src="geo.js"></script>
 <script src="game.js"></script>
+<script src="records.js"></script>
 <script src="ui.js"></script>
 
 <!-- 카카오맵 연동 JavaScript -->
 <script src="kakaoMap.js"></script>
+<script defer src="/experience.js"></script>
 </body>
 </html>
