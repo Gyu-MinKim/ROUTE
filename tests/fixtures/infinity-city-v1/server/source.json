@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "89bbd871a068858fcaf3a3c1a7f5592b66aa8f89",
+  "sourceCommit": "1bc75da70862ba5535dac6e99376ac4124d997e9",
   "node": "v24.16.0",
   "files": {
     "lib/infinity/catalog.js": "77495c638aefceb29a42f9c411edb93595ac7049947fe82fb016d9c90b535262",
@@ -12,11 +12,11 @@
     "lib/infinity/rules.js": "70aa462c23b6e27fa96f33db7b5348145ce47bcf310836d40bb49485d3f0c9c5",
     "lib/infinity/solver.js": "9f095cbb6654ea5d14ca24d9855c04c96ca495d775ebe8037477d6c131950a5a",
     "lib/infinity/rewards.js": "3f4ef4c8a9ea999b1250ffb29aae5a1f114fa4e7085ec039370a06c09429b583",
-    "lib/infinity/run.js": "cb84bbce216166aac700318f6d32ff334bb1a83cf95d84e387d3b841dc3386a6",
+    "lib/infinity/run.js": "fcbca82d74e8c252abbde675b8ac77beefbd5aebd5461fb84e1cc2045919ba85",
     "tools/infinity-city-fixtures.cjs": "8fea96192be4d0f133f6c9df8fc634185fd7565522570e45286bc81333fc1f7f",
     "tools/infinity-city-boundaries.cjs": "f342a27b1330378857799de27cd13c1ab32c85fbe0528cf5dc3556c2debb219e"
   },
-  "workingSourceSha256": "8825e119a33d0f914168f695e1cf8542b4e368f1dd778700ca7daf48cbfaf485",
+  "workingSourceSha256": "5d5f67ea72671b4ac0dc0ce5be5abbb7ddd541b817d8dc35e779069ba03350e8",
   "rulesetVersion": 3,
   "catalogHash": "08efb96605a20b51895274e43136a3ff8c8097ccfd514be56098309f4c209861",
   "profile": "trial-1",
