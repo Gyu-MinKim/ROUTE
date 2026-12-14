@@ -1,0 +1,36 @@
+{
+  "publicFiles": 610,
+  "representativeFiles": 18,
+  "generated": {
+    "central": 100,
+    "waterfront": 100,
+    "mountain": 100,
+    "industrial": 100,
+    "canal": 100,
+    "underground": 100
+  },
+  "axes": [
+    "x",
+    "y"
+  ],
+  "stationCounts": [
+    8,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "boundaryProbes": 21,
+  "sceneSeed": "5e6df83fcc01c1c6bd98dc99ac028522d61ec4f195878f99c9f95bfd58e1e006",
+  "orderedInputAndProofHash": "5bdef12913ee6c44170d763a22959216d5dd33dfca1dd019d4d39f3072f9eb6e",
+  "orderedCorpusSha256": "9c16b671257f4dbcceb26f30ab2e0a2634552a32b7a2660725fae2e82c87caa9"
+}

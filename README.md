@@ -2,9 +2,26 @@
 
 시간, 교통비, 체력을 관리하며 목적지까지 이동하는 웹 경로 퍼즐 게임입니다. 도보·버스·지하철을 조합하고, 플레이한 경로를 서버가 계산한 기준 경로와 비교할 수 있습니다.
 
-## 실행
+## ROUTE · INFINITY 미리보기
 
-Node.js 18 이상과 npm이 필요합니다.
+Windows x64에서는 [Releases](https://github.com/Gyu-MinKim/ROUTE/releases)에서 `ROUTE-INFINITY-win-x64.zip`을 받아 압축을 모두 푼 다음 `PLAY.cmd`를 실행하세요. Node.js와 실행에 필요한 패키지가 들어 있습니다. 플레이 중에는 실행 창을 열어 두세요.
+
+소스에서 실행할 때는 Node.js 24와 npm을 사용합니다.
+
+```bash
+npm ci
+npm run infinity
+```
+
+[ROUTE 홈](http://127.0.0.1:43761/)에서 **무한 모드**를 누르면 INFINITY로 들어갑니다. 미리보기는 이 컴퓨터에서만 열립니다. 포트를 바꾸려면 `ROUTE_PREVIEW_PORT`를 설정하세요.
+
+- **일반 도전·일일 도전**에서는 구간을 통과하며 보상과 다음 지구를 선택합니다. 진행 상황과 도감, 기록을 이 컴퓨터에 저장합니다. 일일 도전은 한국 시간 자정에 바뀝니다.
+- [지구 체험](http://127.0.0.1:43761/scenic.html)에서는 6개 지구와 20개 지형을 골라 플레이할 수 있습니다. [중앙지구 서문 → 시청](http://127.0.0.1:43761/central/)은 한 구간짜리 수작업 지도입니다. 일반 도전에서는 절차적으로 만든 지도를 사용합니다.
+- 지구 체험은 본편 기록과 순위에 반영되지 않습니다. 서버를 종료하면 체험 진행이 사라집니다. 일부 지형과 건물 배치는 작업 중입니다.
+
+## 기존 서버 실행
+
+기존 서버는 Node.js 18 이상에서 실행할 수 있습니다. SQLite 저장과 INFINITY에는 Node.js 24를 사용하세요.
 
 ```bash
 npm ci
@@ -12,6 +29,8 @@ npm start
 ```
 
 브라우저에서 [localhost:3000](http://localhost:3000)을 엽니다. `PORT` 환경 변수로 포트를 변경할 수 있으며, 별도 API 키나 데이터베이스 설정은 필요하지 않습니다.
+
+기존 서버에 INFINITY를 연결하려면 `ROUTE_INFINITY_ENABLED=1`을 설정합니다. 지구 체험은 `ROUTE_INFINITY_SAMPLES=1`로 추가할 수 있습니다. 미리보기와 같은 밸런스는 `ROUTE_INFINITY_BALANCE=trial-1`입니다. HTTPS 프록시 뒤에서 실행할 때는 `ROUTE_INFINITY_ORIGIN`에 브라우저가 사용하는 정확한 출처를 지정하세요.
 
 ```bash
 npm test
@@ -57,16 +76,16 @@ npm run data:check && ROUTE_GRAPH_MODE=subway npm start
 - 같은 지도 재도전, 내 경로와 기준 경로 비교, 경로 재생.
 - 모바일 화면, 키보드 선택, 다크 모드, 애니메이션 줄이기.
 
-인접 역을 선택하고 수단 카드를 누르면 바로 이동합니다. 수단 단축키는 `1`·`2`·`3`이며, 이동은 되돌릴 수 없습니다. 생각하는 동안에는 게임 시간이 줄어들지 않습니다.
+ROUTE에서는 인접 역을 선택하고 수단 카드를 누르면 바로 이동합니다. INFINITY에서는 수단을 고르고 이동을 확정합니다. 이동은 되돌릴 수 없으며 생각하는 동안에는 게임 시간이 줄어들지 않습니다.
 
 ## 기술 구성
 
 | 구분 | 사용 기술 |
 | --- | --- |
-| 화면 | HTML, CSS, Vanilla JavaScript, SVG, Kakao Maps SDK |
+| 화면 | HTML, CSS, Vanilla JavaScript, Canvas 2D, SVG, Kakao Maps SDK |
 | 서버·통신 | Node.js, Express 5, Fetch API, JSON REST API |
 | 경로 탐색 | 최소 힙을 이용한 다익스트라 기반 상태 확장 탐색 |
-| 저장 | 브라우저 localStorage·sessionStorage, 서버 메모리, JSON 파일 |
+| 저장 | SQLite, 브라우저 localStorage·sessionStorage, 서버 메모리 |
 | 테스트 | LinkeDOM, Node.js assert |
 
 별도 프런트엔드 빌드 과정은 없습니다.
@@ -76,6 +95,9 @@ npm run data:check && ROUTE_GRAPH_MODE=subway npm start
 ```text
 server.js              # API, 세션 관리, 이동·결과 판정
 lib/engine.js          # 지도 생성, 이동 규칙, 경로 탐색
+lib/infinity/          # INFINITY 지구 생성, 이동·보상 판정, 진행 저장
+lib/db/                # 게스트, 프로필, 도전과 통계
+engine/infinity/       # 선택형 도시 배치 모듈의 Rust 원본
 routes.json            # 교통수단, 레벨, 캠페인 설정
 public/                # 화면 HTML, CSS, 클라이언트 JavaScript
 tests/                 # 화면·API 연동 테스트
@@ -98,10 +120,12 @@ data/                  # 역망·철도 원본, 생성 카탈로그, 종료 결�
 | 위치 | 저장하는 내용 |
 | --- | --- |
 | 브라우저 저장소 | 설정, 레벨별 최고 별점, 이 브라우저와 탭의 플레이 횟수 |
-| 서버 메모리 | 진행 중 라운드, 역별 이동 이력, 기준 경로, 일주일 등교 진행 |
-| `data/game_history.json` | 종료한 라운드의 시각, 모드, 성공 여부, 별점, 효율, 시간·교통비 요약 최대 500건 |
+| `data/preview.sqlite` | 로컬 미리보기의 ROUTE 진행과 INFINITY 일반·일일 기록 |
+| `data/infinity.sqlite` | SQLite를 지원하는 기존 서버의 기본 저장 파일. `ROUTE_DB`로 변경 가능 |
+| 서버 메모리 | 지구 체험, SQLite 미사용 시 진행 중 라운드 |
+| `data/game_history.json` | 이전 버전의 결과 기록과 SQLite 미사용 시 종료 기록 |
 
-진행 중 라운드는 같은 탭에서 홈으로 나갔다 돌아올 수 있습니다. 브라우저를 새로고침하거나 서버를 재시작하면 진행 중 라운드의 화면이 초기화됩니다. 서버 결과 파일은 로컬 실행 데이터이며, 저장된 결과만 `GET /api/history` 통계에 반영합니다.
+이어하기에는 같은 브라우저의 게스트 쿠키와 원래 저장 파일이 필요합니다. 쿠키를 지우거나 다른 컴퓨터에서 실행하면 기존 진행을 찾을 수 없습니다. 실행 후 생성된 DB와 플레이 기록은 공유하지 마세요.
 
 ## 발표 및 개발 문서
 

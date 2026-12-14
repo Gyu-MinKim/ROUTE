@@ -1,0 +1,511 @@
+{
+  "profile": "trial-1",
+  "challengeDay": null,
+  "runId": "11111111-1111-4111-8111-111111111111",
+  "status": "PLAYING",
+  "version": 1,
+  "rulesetVersion": 3,
+  "completedStages": 0,
+  "totalUsedTime": 0,
+  "optionalCount": 0,
+  "pendingReward": null,
+  "lastResult": null,
+  "path": [
+    {
+      "from": 0,
+      "edgeId": 0,
+      "to": 1,
+      "mode": "walk",
+      "raw": 10,
+      "time": 10,
+      "cost": 0,
+      "stamina": 10,
+      "transfer": false,
+      "rem": 0,
+      "effects": [],
+      "invalid": null
+    }
+  ],
+  "stage": 1,
+  "act": 1,
+  "mission": {
+    "cityTemplateId": "A",
+    "missionTemplateId": "ARRIVE",
+    "variationId": null,
+    "stage": 1,
+    "slot": 1,
+    "act": 1,
+    "start": 0,
+    "dest": 3,
+    "mandatoryVia": null,
+    "optionalVia": null,
+    "closed": null,
+    "event": null,
+    "limit": 34,
+    "payout": 1100,
+    "bonus": 0,
+    "district": {
+      "id": "central",
+      "name": "중앙지구",
+      "hint": "중앙의 급행과 외곽 버스 노선을 비교하세요.",
+      "axis": "x",
+      "split": 500
+    },
+    "length": 5,
+    "elite": false,
+    "finale": false,
+    "facilities": [],
+    "profile": "trial-1",
+    "recovery": 10,
+    "difficulty": {
+      "name": "입문",
+      "text": "일반 노선으로 완주 가능 · 완주 시 1100원, 체력 +10"
+    },
+    "stationNames": [
+      "서문",
+      "북광장",
+      "시청",
+      "동문",
+      "주거지",
+      "중앙역",
+      "시장",
+      "상업지",
+      "공원",
+      "창고",
+      "강변",
+      "항구"
+    ],
+    "exploration": null
+  },
+  "rescue": {
+    "available": false,
+    "used": false,
+    "earnedAt": null,
+    "usedAt": null
+  },
+  "lastRescue": null,
+  "services": [],
+  "serviceLog": [],
+  "secretUsed": false,
+  "synergies": [],
+  "districtOffers": null,
+  "missionOffers": null,
+  "nextStagePreview": null,
+  "traits": [],
+  "resources": {
+    "node": 1,
+    "used": 10,
+    "money": 4200,
+    "stamina": 90,
+    "usedModeMask": 1,
+    "rem": 0,
+    "lastMode": "walk",
+    "viaVisited": false,
+    "optionalVisited": false,
+    "secretOpen": false,
+    "secretTaken": false,
+    "usedServices": [],
+    "limit": 34,
+    "explored": false
+  },
+  "map": {
+    "width": 1000,
+    "height": 600,
+    "nodes": [
+      {
+        "id": 0,
+        "name": "서문",
+        "x": 120,
+        "y": 125
+      },
+      {
+        "id": 1,
+        "name": "북광장",
+        "x": 370,
+        "y": 125
+      },
+      {
+        "id": 2,
+        "name": "시청",
+        "x": 630,
+        "y": 125
+      },
+      {
+        "id": 3,
+        "name": "동문",
+        "x": 880,
+        "y": 125
+      },
+      {
+        "id": 4,
+        "name": "주거지",
+        "x": 120,
+        "y": 300
+      },
+      {
+        "id": 5,
+        "name": "중앙역",
+        "x": 370,
+        "y": 300
+      },
+      {
+        "id": 6,
+        "name": "시장",
+        "x": 630,
+        "y": 300
+      },
+      {
+        "id": 7,
+        "name": "상업지",
+        "x": 880,
+        "y": 300
+      },
+      {
+        "id": 8,
+        "name": "공원",
+        "x": 120,
+        "y": 475
+      },
+      {
+        "id": 9,
+        "name": "창고",
+        "x": 370,
+        "y": 475
+      },
+      {
+        "id": 10,
+        "name": "강변",
+        "x": 630,
+        "y": 475
+      },
+      {
+        "id": 11,
+        "name": "항구",
+        "x": 880,
+        "y": 475
+      }
+    ],
+    "edges": [
+      {
+        "id": 0,
+        "a": 0,
+        "b": 1,
+        "walk": 10,
+        "bus": 8,
+        "subway": 5,
+        "kind": "express"
+      },
+      {
+        "id": 1,
+        "a": 1,
+        "b": 2,
+        "walk": 11,
+        "bus": 8,
+        "subway": 5,
+        "kind": "express"
+      },
+      {
+        "id": 2,
+        "a": 2,
+        "b": 3,
+        "walk": 10,
+        "bus": 8,
+        "subway": 5,
+        "kind": "express"
+      },
+      {
+        "id": 3,
+        "a": 4,
+        "b": 5,
+        "walk": 9,
+        "bus": 5,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 4,
+        "a": 5,
+        "b": 6,
+        "walk": 13,
+        "bus": 5,
+        "subway": 6,
+        "kind": "express"
+      },
+      {
+        "id": 5,
+        "a": 6,
+        "b": 7,
+        "walk": 9,
+        "bus": 6,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 6,
+        "a": 8,
+        "b": 9,
+        "walk": 8,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 7,
+        "a": 9,
+        "b": 10,
+        "walk": 11,
+        "bus": 7,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 8,
+        "a": 10,
+        "b": 11,
+        "walk": 9,
+        "bus": 6,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 9,
+        "a": 0,
+        "b": 4,
+        "walk": 6,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 10,
+        "a": 4,
+        "b": 8,
+        "walk": 7,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 11,
+        "a": 1,
+        "b": 5,
+        "walk": 7,
+        "bus": 5,
+        "subway": 4,
+        "kind": "express"
+      },
+      {
+        "id": 12,
+        "a": 5,
+        "b": 9,
+        "walk": 7,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 13,
+        "a": 2,
+        "b": 6,
+        "walk": 8,
+        "bus": 5,
+        "subway": 4,
+        "kind": "express"
+      },
+      {
+        "id": 14,
+        "a": 6,
+        "b": 10,
+        "walk": 7,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 15,
+        "a": 3,
+        "b": 7,
+        "walk": 6,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 16,
+        "a": 7,
+        "b": 11,
+        "walk": 7,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 17,
+        "a": 4,
+        "b": 9,
+        "walk": 8,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 18,
+        "a": 5,
+        "b": 10,
+        "walk": 9,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 19,
+        "a": 6,
+        "b": 11,
+        "walk": 10,
+        "bus": null,
+        "subway": null,
+        "kind": "road"
+      },
+      {
+        "id": 20,
+        "a": 0,
+        "b": 5,
+        "walk": 7,
+        "bus": null,
+        "subway": null,
+        "kind": "shortcut",
+        "lock": "도시 개척 필요"
+      },
+      {
+        "id": 21,
+        "a": 4,
+        "b": 10,
+        "walk": 8,
+        "bus": null,
+        "subway": null,
+        "kind": "shortcut",
+        "lock": "도시 개척 필요"
+      }
+    ]
+  },
+  "moves": [
+    {
+      "edgeId": 0,
+      "to": 0,
+      "mode": "walk",
+      "raw": 10,
+      "time": 10,
+      "cost": 0,
+      "stamina": 10,
+      "transfer": false,
+      "rem": 0,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 0,
+      "to": 0,
+      "mode": "bus",
+      "raw": 8,
+      "time": 8,
+      "cost": 1500,
+      "stamina": 3,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 0,
+      "to": 0,
+      "mode": "subway",
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 1,
+      "to": 2,
+      "mode": "walk",
+      "raw": 11,
+      "time": 11,
+      "cost": 0,
+      "stamina": 11,
+      "transfer": false,
+      "rem": 0,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 1,
+      "to": 2,
+      "mode": "bus",
+      "raw": 8,
+      "time": 8,
+      "cost": 1500,
+      "stamina": 3,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 1,
+      "to": 2,
+      "mode": "subway",
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 11,
+      "to": 5,
+      "mode": "walk",
+      "raw": 7,
+      "time": 7,
+      "cost": 0,
+      "stamina": 7,
+      "transfer": false,
+      "rem": 0,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 11,
+      "to": 5,
+      "mode": "bus",
+      "raw": 5,
+      "time": 5,
+      "cost": 1500,
+      "stamina": 2,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 11,
+      "to": 5,
+      "mode": "subway",
+      "raw": 4,
+      "time": 4,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    }
+  ],
+  "blockedMoves": []
+}

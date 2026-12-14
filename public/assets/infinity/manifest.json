@@ -1,0 +1,8 @@
+{
+  "central":    { "badge": null, "texture": null },
+  "waterfront": { "badge": null, "texture": null },
+  "mountain":   { "badge": null, "texture": null },
+  "industrial": { "badge": null, "texture": null },
+  "canal":      { "badge": null, "texture": null },
+  "underground": { "badge": null, "texture": null }
+}

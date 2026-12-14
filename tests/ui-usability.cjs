@@ -19,6 +19,12 @@ fs.cpSync(path.join(root, 'node_modules'), path.join(runtime, 'node_modules'), {
 // credentials when running UI automation from a configured developer shell.
 delete process.env.GEMINI_API_KEY;
 delete process.env.GEMINI_MODEL;
+process.env.ROUTE_DB = process.env.ROUTE_INFINITY_DB = ':memory:';
+const infinityEnabled = process.env.ROUTE_INFINITY_ENABLED === '1';
+if (infinityEnabled) {
+  fs.mkdirSync(path.join(runtime, 'public'));
+  fs.copyFileSync(path.join(root,'public/index.html'),path.join(runtime,'public/index.html'));
+}
 const app = require(path.join(runtime, 'server.js'));
 process.on('exit', () => fs.rmSync(runtime, { recursive: true, force: true }));
 const calls=[];
@@ -31,11 +37,13 @@ async function apiFetch(url, options={}) {
     Object.assign(req,{method:options.method||'GET',url,headers:{},body:options.body?JSON.parse(options.body):{}});
     const res=new http.ServerResponse(req);let body='';
     res.write=(chunk)=>{body+=String(chunk);return true;};
-    res.end=(chunk)=>{if(chunk)body+=String(chunk);resolve({ok:res.statusCode<400,status:res.statusCode,json:async()=>JSON.parse(body)});};
+    res.end=(chunk)=>{if(chunk)body+=String(chunk);resolve({ok:res.statusCode<400,status:res.statusCode,text:async()=>body,json:async()=>JSON.parse(body)});};
     app.handle(req,res,reject);
   });
 }
-const {window,document}=parseHTML(fs.readFileSync(root+'/public/index.html','utf8'));
+(async()=>{
+const home=infinityEnabled ? await (await apiFetch('/')).text() : fs.readFileSync(root+'/public/index.html','utf8');
+const {window,document}=parseHTML(home);
 let active=document.body;
 Object.defineProperty(document,'activeElement',{get:()=>active});
 window.HTMLElement.prototype.focus=function(){active=this;};
@@ -48,15 +56,69 @@ window.history={state:null,replaceState(s){this.state=s;},pushState(s){this.stat
 window.location={href:'http://route.test/'};
 const context=vm.createContext({window,document,localStorage:window.localStorage,sessionStorage:window.sessionStorage,fetch:apiFetch,Event:window.Event,MouseEvent:window.Event,performance,AbortController,requestAnimationFrame:(cb)=>setTimeout(()=>cb(performance.now()+2000),0),setTimeout,clearTimeout,console});
 const run=s=>vm.runInContext(s,context);
-for(const f of ['game.js','ui.js'])run(fs.readFileSync(root+'/public/'+f,'utf8'));
+for(const f of ['game.js','records.js','ui.js'])run(fs.readFileSync(root+'/public/'+f,'utf8'));
 const el=s=>document.querySelector(s);
 const click=async(s)=>{const target=typeof s==='string'?el(s):s;assert.ok(target,'missing target '+s);target.dispatchEvent(new window.Event('click',{bubbles:true}));await settle();};
 const settle=async()=>{for(let i=0;i<5;i++) await new Promise(r=>setTimeout(r,0));};
 const action=t=>[...document.querySelectorAll('#modal-actions button')].find(b=>b.textContent.includes(t));
+// 구버전은 즉시 공개하고, 단계별 힌트를 지원하는 서버는 같은 판을 세 번 실패해야 공개한다.
+async function failUntilReview() {
+ for (let attempt=1;attempt<=3;attempt++) {
+  const session=run('S.sessionId');
+  await click('#btn-giveup');
+  assert.doesNotMatch(el('#modal-body').textContent,/최적 경로/);
+  await click(action('포기'));
+  assert.equal(run('S.status'),'fail');
+  if (run('S.guidance?.policy')!=='staged' || attempt===3) {
+   assert.ok(run('result.optimal?.steps.length'));
+   assert.ok(action('경로 비교'));
+   return;
+  }
+  assert.equal(run('S.guidance.failures'),attempt);
+  assert.equal(run('result.optimal'),null);
+  assert.equal(run('result.cheapest'),null);
+  assert.equal(action('경로 비교'),undefined);
+  assert.equal(action('재생'),undefined);
+  assert.ok(el('#modal-body .review-hint'));
+  assert.equal(el('#modal-body [data-coach-feedback]'),null);
+  await click(attempt===1 ? '#modal-close' : action('지도에서 힌트 보기'));
+  assert.ok(el('#panel-compare.hidden'));
+  assert.ok(el('#btn-replay').disabled);
+  assert.ok(el('#review-note').textContent.includes(run('result.hint')));
+  assert.equal(el('#map .hint-stop').dataset.id,String(run('result.hintDetail.from')));
+  assert.equal(el('.mode.hint-mode')?.dataset.mode,attempt===2 ? run('result.hintDetail.mode') : undefined);
+  assert.equal(run('overlay'),null);
+  await run('showCompare(); replay()');
+  assert.equal(run('overlay'),null);
+  assert.equal(run('replaying'),false);
+  await click('#btn-retry');
+  assert.notEqual(run('S.sessionId'),session);
+  assert.equal(el('#map .hint-stop'),null);
+  assert.equal(el('.mode.hint-mode'),null);
+ }
+}
 let count=0;const ok=t=>{count++;console.log('PASS',t);};
-(async()=>{
  await settle();
  assert.equal(run('levels.length'),15);assert.equal(document.querySelectorAll('[id]').length,new Set([...document.querySelectorAll('[id]')].map(n=>n.id)).size);ok('initialization and unique HTML IDs');
+ await click('#btn-records');
+ assert.match(el('#modal-body').textContent,/완료한 레벨/);
+ assert.equal(el('#route-stats').textContent,el('#stats').textContent);
+ assert.equal(document.querySelectorAll('#btn-endless').length,1);
+ assert.equal(el('#btn-endless strong').textContent,'무한 모드');
+ assert.equal(document.querySelectorAll('a[href="/infinity.html"]').length,infinityEnabled?1:0);
+ if (infinityEnabled) {
+  assert.equal(el('.mode-collection > #btn-endless'),el('.infinity-link'));
+  assert.equal(el('#btn-endless').onclick,null);
+  assert.equal(el('.infinity-link').target,'_self');
+  assert.match(el('#infinity-best').textContent,/아직 기록/);
+  assert.ok(calls.some(c=>c.url==='/api/infinity/bootstrap'));
+ } else {
+  assert.ok(el('button#btn-endless'));
+  assert.equal(el('#infinity-best'),null);
+  assert.equal(calls.some(c=>c.url.startsWith('/api/infinity/')),false);
+ }
+ await click('#modal-close');
+ ok('home records respect the server INFINITY flag');
  const originalFetch = context.fetch;
  let releaseStart, pendingSignal;
  context.fetch = (url, options) => {
@@ -91,7 +153,22 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  assert.equal(el('#btn-go'),null);assert.equal(el(`[data-mode="${mode}"]`).disabled,false);assert.match(el(`[data-mode="${mode}"]`).textContent,/분/);assert.match(el('#selection-step').textContent,/바로 이동/);ok('transport cards show minutes and costs, and no confirm button exists');
  {const before=run('S.path.length');await click(`[data-mode="${mode}"]`);assert.equal(run('S.path.length'),before);assert.equal(run('sel'),id);ok('card press right after station selection is ignored (misclick guard)');run('MOVE_GUARD_MS=0');}
  const session=run('S.sessionId');await click('#btn-home');assert.equal(el('#start').classList.contains('active'),true);assert.equal(el('#btn-resume').classList.contains('hidden'),false);await click('#btn-resume');assert.equal(run('S.sessionId'),session);assert.equal(run('sel'),id);ok('home and resume preserve the same session and selection');
- await click('#btn-home');await click('#btn-endless');assert.match(el('#modal-title').textContent,/進行|진행/);await click(action('취소'));assert.equal(run('S.sessionId'),session);assert.equal(run('ctx.kind'),'level');ok('cancel new-game confirmation preserves current context');
+ async function requestNewRound() {
+  if (!infinityEnabled) return click('#btn-endless');
+  await click('#btn-campaign');
+  await click(action('비 오는 날'));
+ }
+ await click('#btn-home');await requestNewRound();assert.match(el('#modal-title').textContent,/進行|진행/);await click(action('취소'));assert.equal(run('S.sessionId'),session);assert.equal(run('ctx.kind'),'level');ok('cancel new-game confirmation preserves current context');
+ await click('#btn-campaign');await click(action('비 오는 날'));
+ assert.match(el('#modal-title').textContent,/진행/);
+ await click(action('취소'));
+ assert.equal(run('S.sessionId'),session);assert.equal(run('ctx.kind'),'level');
+ ok('selecting a campaign also protects the current round');
+ if (infinityEnabled) {
+  assert.equal(el('.infinity-link').target,'_blank');
+  assert.equal(el('.infinity-link').rel,'noopener');
+  ok('opening INFINITY keeps the active ROUTE tab');
+ }
  await click('#btn-settings');await click('#m-reset');assert.match(el('#modal-title').textContent,/지울/);window.localStorage.setItem('route.progress','{"1":3}');await click(action('취소'));assert.equal(window.localStorage.getItem('route.progress'),'{"1":3}');await click('#m-reset');await click(action('기록 삭제'));assert.equal(window.localStorage.getItem('route.progress'),null);assert.ok(window.localStorage.getItem('route.settings'));ok('progress reset needs confirmation and preserves settings');
  await click('#modal-close');await click('#btn-resume');
  run('S.quotes[`${sel}:walk`]={time:S.limit+1,cost:0,stam:0}; updateFooter()');assert.equal(el('[data-mode="walk"]').disabled,true);assert.match(el('[data-mode="walk"]').textContent,/초과/);{const before=run('S.path.length');await run('moveBy("walk")');assert.equal(run('S.path.length'),before);}ok('time-overrun reason is explicit and cannot be moved');
@@ -107,7 +184,9 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  assert.match(el('#move-warning').textContent,/이동할 수 있는 역이 없어요/);
  assert.equal(el('#btn-giveup').disabled,false);
  await click('#btn-giveup');await click(action('취소'));assert.equal(run('S.status'),'active');
- await click('#btn-giveup');await click(action('포기'));assert.equal(run('S.status'),'fail');
+ assert.equal(calls.find(c=>c.url==='/api/simulate/start').body.hintPolicy,'staged');
+ await failUntilReview();
+ ok('round review respects server disclosure and allows same-map retries');
  for (const scope of ['#modal-body', '#panel-result']) {
   assert.equal(el(`${scope} [data-coach-source]`).textContent, '기본 피드백');
   assert.deepEqual([...el(`${scope} [data-coach-sections]`).querySelectorAll('h3')].map(node => node.textContent), ['플레이 평가', '최적 경로와의 비교', '다음 플레이 TIP']);
@@ -122,11 +201,11 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  assert.equal(el('#btn-giveup').classList.contains('primary'),false);
  ok('blocked movement explains alternatives and offers give up with same-map retry');
  // Recover the real quotes by starting a new round after explicit confirmation.
- await click('#btn-home');await click('#btn-endless');await click(action('새 게임 시작'));await click('#modal-close');assert.equal(run('ctx.kind'),'endless');
+ await click('#btn-home');await requestNewRound();await click(action('새 게임 시작'));await click('#modal-close');assert.equal(run('ctx.kind'),infinityEnabled?'campaign':'endless');
  await click('#btn-giveup');await click(action('포기'));assert.equal(run('S.status'),'fail');assert.ok(action('같은 지도 재도전'));assert.ok(action('홈으로'));ok('failed round provides direct retry and exit');
  const graph=run('JSON.stringify(S.nodes)');await click(action('같은 지도 재도전'));assert.equal(run('JSON.stringify(S.nodes)'),graph);assert.equal(run('S.path.length'),0);assert.equal(run('S.status'),'active');ok('same-map retry retains graph and clears movement');
  await click('#btn-subway');assert.equal(el('#subway').classList.contains('hidden'),false);document.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true}),{key:'Escape'}));assert.equal(el('#subway').classList.contains('hidden'),true);assert.equal(el('#game').inert,false);ok('route overlay Escape restores interaction');
- await click('#btn-home');failure='/api/simulate/start';await click('#btn-endless');await click(action('새 게임 시작'));assert.match(el('#modal-title').textContent,/始|시작하지/);assert.equal(run('S.status'),'active');assert.equal(run('busy'),false);ok('failed request leaves previous session recoverable');
+ await click('#btn-home');failure='/api/simulate/start';await requestNewRound();await click(action('새 게임 시작'));assert.match(el('#modal-title').textContent,/始|시작하지/);assert.equal(run('S.status'),'active');assert.equal(run('busy'),false);ok('failed request leaves previous session recoverable');
  assert.equal(run('ctx.kind'),run('S.mode'));ok('failed new game preserves the previous mode context');
  // Ensure the campaign entry points remain available.
  await click('#modal-close');await click('#btn-week');assert.ok(el('#modal-title').textContent.length);assert.ok(action('출발'));ok('week campaign entry and day briefing remain available');
@@ -137,7 +216,7 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  context.fetch = (url, options) => url === '/api/feedback'
    ? new Promise(resolve => { releaseFeedback = resolve; })
    : originalFetch(url, options);
- await click('#btn-giveup');await click(action('포기'));assert.ok(action('다음 날'));
+ await failUntilReview();assert.ok(action('다음 날'));
  assert.match(el('#modal-body [data-coach-feedback]').textContent, /분석하고 있어요/);
  await click(action('다음 날'));assert.equal(run('weekBriefing.day'),2);
  await click('#modal-close');assert.equal(el('#btn-resume').classList.contains('hidden'),false);
@@ -145,13 +224,22 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  const oldFeedback = releaseFeedback;
  context.fetch = originalFetch;
  ok('failed week day can advance while feedback is pending and its briefing can be resumed');
- await click(action('출발'));await click('#modal-close');assert.ok(run('S.errand'));assert.match(el('#mission-sub').textContent,/민수/);assert.match(el('#map').textContent,/📚|📖|📒|📕|✔/);ok('errand marker and instructions survive UI integration');
+ await click(action('출발'));await click('#modal-close');assert.ok(run('S.errand'));assert.match(el('#mission-sub').textContent,/민수/);
+ // A visible SVG replaced the textbook emoji. Verify its name, assignment and alignment.
+ const taskPin=el('#map image[href="/assets/guide/BOOK.svg"]');
+ assert.ok(taskPin);
+ assert.equal(taskPin.getAttribute('aria-label'),run('S.errand.goal'));
+ assert.equal(taskPin.getAttribute('role'),'img');
+ assert.equal(Number(taskPin.getAttribute('x'))+Number(taskPin.getAttribute('width'))/2,run('S.nodes[S.errand.node].x'));
+ assert.ok(Number(taskPin.getAttribute('y'))<run('S.nodes[S.errand.node].y'));
+ assert.ok(fs.existsSync(path.join(root,'public/assets/guide/BOOK.svg')));
+ ok('errand marker and instructions survive UI integration');
  const oldCoachText = el('#panel-result [data-coach-feedback]').textContent;
  oldFeedback({ ok: true, json: async () => ({ source: 'gemini', feedback: { evaluation: '이전 평가예요.', comparison: '이전 비교예요.', tip: '이전 조언이에요.' } }) });
  await settle();
  assert.equal(el('#panel-result [data-coach-feedback]').textContent, oldCoachText);
  ok('a previous day cannot overwrite feedback after the next round starts');
- await click('#btn-giveup');await click(action('포기'));const plan=JSON.parse(run('JSON.stringify(result.optimal.steps)'));await click(action('같은 지도 재도전'));
+ await failUntilReview();const plan=JSON.parse(run('JSON.stringify(result.optimal.steps)'));await click(action('같은 지도 재도전'));
  const coachText = '<img src=x onerror=alert(1)> 기준 경로를 잘 따라갔어요.';
  const coachFeedback = { evaluation: coachText, comparison: '기준 경로와 같은 수단을 이용했어요.', tip: '다음에도 갈림길의 이동 시간을 먼저 확인해 보세요.' };
  context.fetch = (url, options) => url === '/api/feedback'
@@ -177,12 +265,51 @@ let count=0;const ok=t=>{count++;console.log('PASS',t);};
  await run('loadRoundFeedback(S.sessionId)');
  ok('malformed responses and transport failures never render partial data or provider errors');
  await click('#modal-close');assert.equal(el('#panel-compare').classList.contains('hidden'),false);assert.ok(el('#btn-retry'));ok('dismissing results leaves comparison and retry controls accessible');
+ // 이전 저장본과 경로 하나만 있는 응답도 같은 비교/재생 코드를 사용한다.
+ const savedResult=run('result'), savedGuidance=run('S.guidance');
+ context.reviewFixture=savedResult;
+ run('S.guidance=undefined; result={...reviewFixture,cheapest:undefined}');
+ assert.equal(run('reviewRoutes().length'),1);
+ assert.equal(run('reviewRoutes()[0].key'),'optimal');
+ run('result={...reviewFixture,cheapest:reviewFixture.optimal}');
+ assert.equal(run('reviewRoutes().length'),1);
+ assert.match(run('reviewRoutes()[0].label'),/최단 시간.*최저 비용/);
+ run('result={...reviewFixture,optimal:null,cheapest:reviewFixture.optimal}; showCompare()');
+ assert.equal(run('overlay.key'),'cheapest');
+ assert.match(el('#btn-replay').textContent,/최저 비용/);
+ await run('replay()');
+ assert.equal(run('JSON.stringify(overlay.opt)'),JSON.stringify(plan));
+ run('result={...reviewFixture,optimal:null,cheapest:null}; showReview()');
+ await run('replay()');
+ assert.equal(run('overlay'),null);
+ assert.ok(el('#panel-compare.hidden'));
+ assert.equal(el('#btn-replay').disabled,true);
+ context.guidanceFixture=savedGuidance;
+ run('result=reviewFixture; S.guidance=guidanceFixture; showCompare()');
+ ok('legacy, identical, cost-only and missing review routes are handled independently');
+ await click('#tab-log');
+ assert.equal(el('#panel-log').matches('.hidden,.tab-off'),false);
+ const weekSession=run('S.sessionId');
+ await click('#btn-home');
+ assert.match(el('#btn-resume').textContent,/화요일 결과/);
+ await click('#btn-resume');
+ assert.equal(run('S.sessionId'),weekSession);
+ assert.equal(el('#tab-result').getAttribute('aria-selected'),'true');
+ assert.equal(el('#panel-compare').matches('.hidden,.tab-off'),false);
+ failure='/api/week/next';
+ await click('#btn-next');
+ assert.equal(run('busy'),false);
+ assert.equal(run('weekResultPending'),true);
+ assert.match(el('#ui-notice').textContent,/다시 시도/);
+ await click('#btn-next');assert.equal(run('weekBriefing.day'),3);
+ await click('#modal-close');
+ ok('week results allow inspecting the log, returning home and advancing from the same day');
  // Start an event level directly for integration coverage independent of saved unlocks.
  await run("ctx={kind:'level',levelId:5,round:1}; startRound()");await settle();assert.ok(run('S.event'));assert.equal(el('#event-banner').classList.contains('hidden'),false);assert.ok(el('#modal-body').textContent.includes(run('S.event.text')));await click('#modal-close');ok('traffic event forecast is visible in briefing and map banner');
  context.fetch = (url, options) => url === '/api/feedback'
    ? new Promise(resolve => { releaseFeedback = resolve; })
    : originalFetch(url, options);
- await click('#btn-giveup');await click(action('포기'));await click('#modal-close');
+ await failUntilReview();await click('#modal-close');
  const pendingText = el('#panel-result [data-coach-feedback]').textContent;
  await click('#btn-retry');
  releaseFeedback({ ok: true, json: async () => ({ source: 'gemini', feedback: coachFeedback }) });

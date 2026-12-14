@@ -1,0 +1,668 @@
+{
+  "profile": "trial-1",
+  "challengeDay": null,
+  "runId": "11111111-1111-4111-8111-111111111111",
+  "status": "PLAYING",
+  "version": 7,
+  "rulesetVersion": 3,
+  "completedStages": 1,
+  "totalUsedTime": 21,
+  "optionalCount": 0,
+  "pendingReward": null,
+  "lastResult": {
+    "stage": 1,
+    "order": false,
+    "bonus": 0,
+    "payout": 1100,
+    "recovery": 10,
+    "resources": {
+      "money": 3750,
+      "stamina": 100
+    },
+    "survey": 0,
+    "gained": 1100,
+    "healed": 3,
+    "rescueEarned": false,
+    "used": 21,
+    "spent": 1550,
+    "fatigue": 3
+  },
+  "path": [
+    {
+      "from": 9,
+      "edgeId": 5,
+      "to": 8,
+      "mode": "subway",
+      "raw": 5,
+      "time": 5,
+      "cost": 1550,
+      "stamina": 1,
+      "transfer": false,
+      "rem": 30,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "from": 8,
+      "edgeId": 29,
+      "to": 16,
+      "mode": "walk",
+      "raw": 3,
+      "time": 3,
+      "cost": 0,
+      "stamina": 3,
+      "transfer": false,
+      "rem": 27,
+      "effects": [
+        "비밀 노선"
+      ],
+      "invalid": null
+    }
+  ],
+  "stage": 2,
+  "act": 1,
+  "mission": {
+    "district": {
+      "id": "central",
+      "name": "중앙지구",
+      "hint": "중앙의 급행과 외곽 버스 노선을 비교하세요.",
+      "axis": "x",
+      "split": 696
+    },
+    "event": {
+      "id": "RAIL_OFF",
+      "name": "철도 중단",
+      "effect": "지하철 탑승 불가",
+      "at": 6
+    },
+    "closed": null,
+    "variationId": 1,
+    "start": 9,
+    "dest": 17,
+    "cityTemplateId": "central",
+    "mandatoryVia": null,
+    "facilities": [
+      {
+        "id": "switch",
+        "node": 8,
+        "kind": "switch",
+        "name": "스위치",
+        "hint": "이곳을 지나면 이번 구간의 비밀 노선이 열려요."
+      },
+      {
+        "id": "shop",
+        "node": 16,
+        "kind": "shop",
+        "name": "상점",
+        "hint": "교통비로 간식을 사서 체력을 회복할 수 있어요."
+      }
+    ],
+    "stage": 2,
+    "slot": 2,
+    "length": 5,
+    "act": 1,
+    "elite": false,
+    "finale": false,
+    "limit": 28,
+    "extraFatigue": 0,
+    "optionalVia": 18,
+    "missionTemplateId": "ORDER",
+    "payout": 1100,
+    "bonus": 600,
+    "exploration": {
+      "node": 18,
+      "name": "폐역 안내소",
+      "hint": "이곳을 경유해 완주하면 구조권을 얻어요."
+    },
+    "profile": "trial-1",
+    "recovery": 10,
+    "difficulty": {
+      "name": "기본",
+      "text": "일반 노선으로 완주 가능 · 완주 시 1100원, 체력 +10"
+    },
+    "stationNames": [
+      "상업지",
+      "북광장",
+      "시청",
+      "성당",
+      "창고",
+      "동문",
+      "학원가",
+      "중앙역",
+      "도서관",
+      "박물관",
+      "구청",
+      "시장",
+      "공회당",
+      "대학로",
+      "체육관",
+      "강변",
+      "공원",
+      "대극장",
+      "미술관",
+      "주거지"
+    ]
+  },
+  "rescue": {
+    "available": false,
+    "used": false,
+    "earnedAt": null,
+    "usedAt": null
+  },
+  "lastRescue": null,
+  "services": [],
+  "serviceLog": [
+    {
+      "node": 16,
+      "afterMove": 2,
+      "name": "간식",
+      "cost": 400,
+      "time": 0,
+      "healed": 4
+    }
+  ],
+  "secretUsed": true,
+  "synergies": [],
+  "districtOffers": null,
+  "missionOffers": null,
+  "nextStagePreview": null,
+  "traits": [
+    {
+      "id": "INTERCHANGE",
+      "name": "연결 운행",
+      "text": "버스와 지하철 사이 환승 시 2분 단축"
+    }
+  ],
+  "resources": {
+    "node": 16,
+    "used": 8,
+    "money": 1800,
+    "stamina": 100,
+    "usedModeMask": 5,
+    "rem": 27,
+    "lastMode": "walk",
+    "viaVisited": false,
+    "optionalVisited": false,
+    "secretOpen": true,
+    "secretTaken": true,
+    "usedServices": [
+      "shop"
+    ],
+    "limit": 28,
+    "explored": false
+  },
+  "map": {
+    "width": 1392,
+    "height": 800,
+    "nodes": [
+      {
+        "id": 0,
+        "name": "상업지",
+        "x": 588,
+        "y": 112
+      },
+      {
+        "id": 1,
+        "name": "북광장",
+        "x": 364,
+        "y": 106
+      },
+      {
+        "id": 2,
+        "name": "시청",
+        "x": 596,
+        "y": 294
+      },
+      {
+        "id": 3,
+        "name": "성당",
+        "x": 340,
+        "y": 312
+      },
+      {
+        "id": 4,
+        "name": "창고",
+        "x": 124,
+        "y": 300
+      },
+      {
+        "id": 5,
+        "name": "동문",
+        "x": 596,
+        "y": 512
+      },
+      {
+        "id": 6,
+        "name": "학원가",
+        "x": 340,
+        "y": 512
+      },
+      {
+        "id": 7,
+        "name": "중앙역",
+        "x": 116,
+        "y": 500
+      },
+      {
+        "id": 8,
+        "name": "도서관",
+        "x": 572,
+        "y": 700
+      },
+      {
+        "id": 9,
+        "name": "박물관",
+        "x": 340,
+        "y": 694
+      },
+      {
+        "id": 10,
+        "name": "구청",
+        "x": 828,
+        "y": 112
+      },
+      {
+        "id": 11,
+        "name": "시장",
+        "x": 1036,
+        "y": 94
+      },
+      {
+        "id": 12,
+        "name": "공회당",
+        "x": 1292,
+        "y": 94
+      },
+      {
+        "id": 13,
+        "name": "대학로",
+        "x": 828,
+        "y": 312
+      },
+      {
+        "id": 14,
+        "name": "체육관",
+        "x": 1044,
+        "y": 288
+      },
+      {
+        "id": 15,
+        "name": "강변",
+        "x": 1260,
+        "y": 306
+      },
+      {
+        "id": 16,
+        "name": "공원",
+        "x": 828,
+        "y": 488
+      },
+      {
+        "id": 17,
+        "name": "대극장",
+        "x": 1044,
+        "y": 500
+      },
+      {
+        "id": 18,
+        "name": "미술관",
+        "x": 804,
+        "y": 712
+      },
+      {
+        "id": 19,
+        "name": "주거지",
+        "x": 1028,
+        "y": 712
+      }
+    ],
+    "edges": [
+      {
+        "id": 0,
+        "a": 1,
+        "b": 0,
+        "kind": "road",
+        "walk": 10,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 1,
+        "a": 3,
+        "b": 2,
+        "kind": "road",
+        "walk": 8,
+        "bus": 6,
+        "subway": null
+      },
+      {
+        "id": 2,
+        "a": 4,
+        "b": 3,
+        "kind": "road",
+        "walk": 8,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 3,
+        "a": 6,
+        "b": 5,
+        "kind": "road",
+        "walk": 8,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 4,
+        "a": 7,
+        "b": 6,
+        "kind": "road",
+        "walk": 10,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 5,
+        "a": 9,
+        "b": 8,
+        "kind": "express",
+        "walk": 9,
+        "bus": null,
+        "subway": 5
+      },
+      {
+        "id": 6,
+        "a": 0,
+        "b": 2,
+        "kind": "road",
+        "walk": 6,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 7,
+        "a": 2,
+        "b": 5,
+        "kind": "road",
+        "walk": 7,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 8,
+        "a": 5,
+        "b": 8,
+        "kind": "road",
+        "walk": 6,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 9,
+        "a": 3,
+        "b": 7,
+        "kind": "shortcut",
+        "walk": 6,
+        "bus": null,
+        "subway": null,
+        "lock": "도시 개척 필요"
+      },
+      {
+        "id": 10,
+        "a": 1,
+        "b": 3,
+        "kind": "road",
+        "walk": 9,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 11,
+        "a": 4,
+        "b": 7,
+        "kind": "road",
+        "walk": 10,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 12,
+        "a": 3,
+        "b": 6,
+        "kind": "road",
+        "walk": 9,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 13,
+        "a": 11,
+        "b": 10,
+        "kind": "road",
+        "walk": 8,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 14,
+        "a": 12,
+        "b": 11,
+        "kind": "road",
+        "walk": 8,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 15,
+        "a": 14,
+        "b": 13,
+        "kind": "road",
+        "walk": 6,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 16,
+        "a": 15,
+        "b": 14,
+        "kind": "road",
+        "walk": 8,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 17,
+        "a": 17,
+        "b": 16,
+        "kind": "road",
+        "walk": 10,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 18,
+        "a": 19,
+        "b": 18,
+        "kind": "express",
+        "walk": 7,
+        "bus": null,
+        "subway": 3
+      },
+      {
+        "id": 19,
+        "a": 12,
+        "b": 15,
+        "kind": "road",
+        "walk": 5,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 20,
+        "a": 14,
+        "b": 17,
+        "kind": "road",
+        "walk": 5,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 21,
+        "a": 16,
+        "b": 18,
+        "kind": "road",
+        "walk": 6,
+        "bus": 4,
+        "subway": null
+      },
+      {
+        "id": 22,
+        "a": 13,
+        "b": 17,
+        "kind": "shortcut",
+        "walk": 4,
+        "bus": null,
+        "subway": null,
+        "lock": "도시 개척 필요"
+      },
+      {
+        "id": 23,
+        "a": 12,
+        "b": 14,
+        "kind": "road",
+        "walk": 9,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 24,
+        "a": 10,
+        "b": 14,
+        "kind": "road",
+        "walk": 7,
+        "bus": null,
+        "subway": null
+      },
+      {
+        "id": 25,
+        "a": 11,
+        "b": 14,
+        "kind": "road",
+        "walk": 10,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 26,
+        "a": 8,
+        "b": 18,
+        "kind": "express",
+        "walk": 9,
+        "bus": null,
+        "subway": 4
+      },
+      {
+        "id": 27,
+        "a": 2,
+        "b": 13,
+        "kind": "road",
+        "walk": 9,
+        "bus": 5,
+        "subway": null
+      },
+      {
+        "id": 28,
+        "a": 0,
+        "b": 10,
+        "kind": "road",
+        "walk": 8,
+        "bus": 6,
+        "subway": null
+      },
+      {
+        "id": 29,
+        "a": 8,
+        "b": 16,
+        "kind": "secret",
+        "walk": 3,
+        "bus": null,
+        "subway": null
+      }
+    ]
+  },
+  "moves": [
+    {
+      "edgeId": 17,
+      "to": 17,
+      "mode": "walk",
+      "raw": 10,
+      "time": 10,
+      "cost": 0,
+      "stamina": 10,
+      "transfer": false,
+      "rem": 17,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 17,
+      "to": 17,
+      "mode": "bus",
+      "raw": 5,
+      "time": 8,
+      "cost": 0,
+      "stamina": 2,
+      "transfer": true,
+      "rem": 30,
+      "effects": [
+        "환승 +3"
+      ],
+      "invalid": null
+    },
+    {
+      "edgeId": 21,
+      "to": 18,
+      "mode": "walk",
+      "raw": 6,
+      "time": 6,
+      "cost": 0,
+      "stamina": 6,
+      "transfer": false,
+      "rem": 21,
+      "effects": [],
+      "invalid": null
+    },
+    {
+      "edgeId": 21,
+      "to": 18,
+      "mode": "bus",
+      "raw": 4,
+      "time": 7,
+      "cost": 0,
+      "stamina": 2,
+      "transfer": true,
+      "rem": 30,
+      "effects": [
+        "환승 +3"
+      ],
+      "invalid": null
+    },
+    {
+      "edgeId": 29,
+      "to": 8,
+      "mode": "walk",
+      "raw": 3,
+      "time": 3,
+      "cost": 0,
+      "stamina": 3,
+      "transfer": false,
+      "rem": 24,
+      "effects": [
+        "비밀 노선"
+      ],
+      "invalid": null
+    }
+  ],
+  "blockedMoves": []
+}

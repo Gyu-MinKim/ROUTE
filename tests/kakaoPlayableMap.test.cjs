@@ -173,14 +173,31 @@ test('실제 지도에서 심부름 역과 완료 상태를 갱신한다', async
   finishRound(x);
   await vm.runInContext('showKakaoMap()', x.context);
   const label = vm.runInContext('nodeLabels[1].getContent()', x.context);
-  assert.equal(label.textContent, '💊 미아역');
+  // The guide uses SVGs. Check the station, artwork, task and completion state separately.
+  assert.equal(label.textContent, '미아역');
+  assert.equal(label.children.length, 1);
+  assert.equal(label.children[0].src, '/assets/guide/medicine.svg');
+  assert.equal(label.children[0].alt, '심부름');
+  assert.match(label['aria-label'], /미아역, 경유지, 약국 들르기/);
+  assert.doesNotMatch(label['aria-label'], /완료/);
+  assert.match(label.className, /\bis-errand\b/);
   assert.match(label.title, /약국 들르기/);
   x.state.errand.done = true;
   x.listeners['route:ui']();
-  assert.equal(label.textContent, '💊 미아역 ✔');
+  assert.equal(label.textContent, '미아역');
+  assert.equal(label.children.length, 2);
+  assert.equal(label.children[0].src, '/assets/guide/medicine.svg');
+  assert.equal(label.children[1].src, '/assets/guide/check.svg');
+  assert.equal(label.children[1].alt, '완료');
+  assert.match(label['aria-label'], /미아역, 경유지, 약국 들르기, 완료/);
+  assert.match(label.className, /is-errand-done/);
+  assert.match(label.title, /약국 들르기 \(완료\)/);
   x.state.errand = null;
   x.listeners['route:ui']();
   assert.equal(label.textContent, '미아역');
+  assert.equal(label.children.length, 0);
+  assert.doesNotMatch(label['aria-label'], /완료|경유지/);
+  assert.doesNotMatch(label.className, /is-errand/);
 });
 
 test('실제 지도에서 이동수단이 모두 막힌 연결역을 선택할 수 없다', () => {
@@ -215,8 +232,14 @@ test('실제 지도에서 이동 가능 구간의 수단별 시간을 보여 주
   await vm.runInContext('showKakaoMap()', x.context);
   const badge = x.status.overlays.map((o) => o.content).find((el) => /kakao-mode-badge/.test(el.className));
   assert.ok(badge);
-  assert.match(badge.innerHTML, /🚇3/);
-  assert.match(badge.innerHTML, /🚶20/);
+  // Match each image to its own quoted time, including the textual equivalent.
+  assert.match(badge.innerHTML, /src="\/assets\/guide\/subway\.svg" alt="지하철">3<\/span>/);
+  assert.match(badge.innerHTML, /src="\/assets\/guide\/walk\.svg" alt="도보">20<\/span>/);
+  assert.doesNotMatch(badge.innerHTML, /bus\.svg/);
+  assert.match(badge['aria-label'], /미아역.*지하철 3분.*도보 20분/);
+  assert.match(badge.title, /지하철 3분.*도보 20분/);
+  assert.equal(badge.role, 'button');
+  assert.equal(badge.tabIndex, 0);
   badge.dispatchEvent({ type: 'click' });
   assert.deepEqual(x.clicks, [1]);
 });

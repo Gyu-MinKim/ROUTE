@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>지형 20종 · INFINITY</title>
+<link rel="stylesheet" href="/infinity.css">
+<style>
+.infinity.district-picker{
+  width:min(1540px,100%);margin:auto;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,2.6vw,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,2.6vw,env(safe-area-inset-left));
+  --accent:#00695f;
+}
+.infinity.district-picker.dark{--accent:#9bddd1}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+header svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header a,#theme{border:1px solid var(--line);background:var(--paper);min-height:44px;gap:7px;white-space:nowrap;padding:6px 14px;border-radius:24px}
+header a{justify-self:start}
+#theme{justify-self:end}
+#theme[aria-pressed=true]{box-shadow:none;border-color:var(--line)}
+h1{font-size:clamp(20px,2.2vw,28px);margin:0;letter-spacing:-.045em}
+nav{display:none}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,3fr);gap:22px clamp(18px,2vw,36px);padding-top:16px}
+section{min-width:0}
+h2{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 8px;scroll-margin-top:66px}
+h2::before{content:"";width:9px;height:9px;background:var(--accent);border-radius:50%}
+.maps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(6px,.7vw,12px)}
+.maps a{display:flex;flex-direction:column;gap:6px;padding:0;min-width:0;border:0;border-radius:12px}
+.maps img{display:block;width:100%;height:auto;aspect-ratio:386/756;object-fit:contain;border-radius:12px;background:var(--paper);box-shadow:0 1px 2px #17352220,0 4px 10px -6px #193b3933}
+.maps a:is(:hover,:focus-visible) img{outline:2px solid var(--accent);outline-offset:2px}
+.dark .maps img{filter:brightness(.88) saturate(.93)}
+@media(max-width:960px){
+  main{grid-template-columns:repeat(2,minmax(0,1fr))}
+  nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:sticky;top:0;background:var(--bg);z-index:1;gap:2px;border-bottom:1px solid var(--line);padding:3px 0}
+  nav a{padding:0;border-radius:10px}
+  nav a:hover{background:var(--paper)}
+  .maps img{max-height:240px;width:auto;max-width:100%}
+}
+@media(max-width:660px){
+  header a,#theme{padding-inline:10px;font-size:13px;gap:4px}
+  header{padding-bottom:8px}
+  h1{font-size:19px}
+  h2{font-size:16px}
+  main{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:12px}
+  .maps{gap:8px}
+  .maps a{font-size:13px;gap:5px}
+  .maps img{width:100%;max-height:none;border-radius:10px}
+}
+@media(max-width:359px){
+  #theme svg{display:none}
+  header a,#theme{padding-inline:8px}
+  .maps{gap:6px}
+}
+</style>
+</head>
+<body class="infinity district-picker">
+<header>
+  <a href="/scenic.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H4m7-7-7 7 7 7"/></svg>지구 선택</a>
+  <h1>지형 20종</h1>
+  <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.5A9 9 0 0 1 9.5 3.4a9 9 0 1 0 11.1 11.1Z"/></svg>다크 모드</button>
+</header>
+<nav aria-label="지구 바로가기"><a href="#central">중앙</a><a href="#waterfront">수변</a><a href="#mountain">산악</a><a href="#industrial">산업</a><a href="#canal">운하</a><a href="#underground">지하</a></nav>
+<main>
+  <section aria-labelledby="central">
+    <h2 id="central">중앙지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=central-000" aria-label="중앙지구 광장 시작"><img width="386" height="756" src="/review/terrain/central-plaza-map-390.png" alt=""><span>광장</span></a>
+      <a href="/infinity.html?design=central-001" aria-label="중앙지구 정원 시작"><img width="386" height="756" src="/review/terrain/central-garden-map-390.png" alt=""><span>정원</span></a>
+      <a href="/infinity.html?design=central-004" aria-label="중앙지구 산책로 시작"><img width="386" height="756" src="/review/terrain/central-promenade-map-390.png" alt=""><span>산책로</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="waterfront">
+    <h2 id="waterfront">수변지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=waterfront-000" aria-label="수변지구 물길 분기 시작"><img width="386" height="756" src="/review/terrain/waterfront-fork-map-390.png" alt=""><span>물길 분기</span></a>
+      <a href="/infinity.html?design=waterfront-002" aria-label="수변지구 강섬 시작"><img width="386" height="756" src="/review/terrain/waterfront-island-map-390.png" alt=""><span>강섬</span></a>
+      <a href="/infinity.html?design=waterfront-003" aria-label="수변지구 물길 시작"><img width="386" height="756" src="/review/terrain/waterfront-channel-map-390.png" alt=""><span>물길</span></a>
+      <a href="/infinity.html?design=waterfront-014" aria-label="수변지구 해안 시작"><img width="386" height="756" src="/review/terrain/waterfront-coast-map-390.png" alt=""><span>해안</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="mountain">
+    <h2 id="mountain">산악지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=mountain-000" aria-label="산악지구 산기슭 시작"><img width="386" height="756" src="/review/terrain/mountain-foothills-map-390.png" alt=""><span>산기슭</span></a>
+      <a href="/infinity.html?design=mountain-003" aria-label="산악지구 능선 시작"><img width="386" height="756" src="/review/terrain/mountain-crest-map-390.png" alt=""><span>능선</span></a>
+      <a href="/infinity.html?design=mountain-008" aria-label="산악지구 고개 시작"><img width="386" height="756" src="/review/terrain/mountain-saddle-map-390.png" alt=""><span>고개</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="industrial">
+    <h2 id="industrial">산업지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=industrial-000" aria-label="산업지구 야적장 시작"><img width="386" height="756" src="/review/terrain/industrial-yard-map-390.png" alt=""><span>야적장</span></a>
+      <a href="/infinity.html?design=industrial-002" aria-label="산업지구 화물역 시작"><img width="386" height="756" src="/review/terrain/industrial-freight-map-390.png" alt=""><span>화물역</span></a>
+      <a href="/infinity.html?design=industrial-005" aria-label="산업지구 측선 시작"><img width="386" height="756" src="/review/terrain/industrial-siding-map-390.png" alt=""><span>측선</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="canal">
+    <h2 id="canal">운하지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=canal-000" aria-label="운하지구 수로 시작"><img width="386" height="756" src="/review/terrain/canal-channel-map-390.png" alt=""><span>수로</span></a>
+      <a href="/infinity.html?design=canal-001" aria-label="운하지구 섬 시작"><img width="386" height="756" src="/review/terrain/canal-island-map-390.png" alt=""><span>섬</span></a>
+      <a href="/infinity.html?design=canal-003" aria-label="운하지구 물가 시작"><img width="386" height="756" src="/review/terrain/canal-coast-map-390.png" alt=""><span>물가</span></a>
+      <a href="/infinity.html?design=canal-004" aria-label="운하지구 수로 분기 시작"><img width="386" height="756" src="/review/terrain/canal-fork-map-390.png" alt=""><span>수로 분기</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="underground">
+    <h2 id="underground">지하지구</h2>
+    <div class="maps">
+      <a href="/infinity.html?design=underground-000" aria-label="지하지구 지하상가 시작"><img width="386" height="756" src="/review/terrain/underground-arcade-map-390.png" alt=""><span>지하상가</span></a>
+      <a href="/infinity.html?design=underground-001" aria-label="지하지구 환승역 시작"><img width="386" height="756" src="/review/terrain/underground-interchange-map-390.png" alt=""><span>환승역</span></a>
+      <a href="/infinity.html?design=underground-002" aria-label="지하지구 대합실 시작"><img width="386" height="756" src="/review/terrain/underground-concourse-map-390.png" alt=""><span>대합실</span></a>
+    </div>
+  </section>
+</main>
+<script>
+const theme=document.getElementById('theme');
+function settings(){
+  try {return JSON.parse(localStorage.getItem('route.settings')) || {}}
+  catch {return {}}
+}
+function paint(dark){
+  document.body.classList.toggle('dark',dark);
+  theme.setAttribute('aria-pressed',String(dark));
+}
+function refresh(){paint(settings().dark===true)}
+theme.onclick=()=>{
+  const dark=!document.body.classList.contains('dark');
+  paint(dark);
+  try {localStorage.setItem('route.settings',JSON.stringify({...settings(),dark}))}
+  catch { /* Private browsing may disable storage. */ }
+};
+refresh();
+window.addEventListener('pageshow',refresh);
+window.addEventListener('storage',e=>{if(e.key==='route.settings')refresh()});
+</script>
+</body>
+</html>

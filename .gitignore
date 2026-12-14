@@ -29,3 +29,7 @@ HANDOFF*.md
 UI_IMPLEMENTATION_NOTES.md
 tools/ui-smoke.js
 /ROUTE-main-ready.zip
+
+# Local INFINITY builds and optional fixture runs
+/engine/infinity/target/
+/tests/fixtures/infinity-city-v1/server/local/

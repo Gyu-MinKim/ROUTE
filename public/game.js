@@ -3,7 +3,29 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const MODES = { subway: { name: '지하철', icon: '🚇' }, bus: { name: '버스', icon: '🚌' }, walk: { name: '도보', icon: '🚶' } };
+// Only local identifiers are used for pictures. Server-provided labels remain text.
+function routePic(key, alt='') {
+  return `<img class="guide-icon" src="/assets/guide/${key}.svg" alt="${escapeHtml(alt)}">`;
+}
+const MODES = {subway:{name:'지하철'},bus:{name:'버스'},walk:{name:'도보'}};
+const messageIcons = new Map([
+  [0x1f3c6,'bonus-CLEAR'],[0x1f642,'check'],[0x1f635,'clock'],[0x1f62e,'heart'],[0x1f628,'clock'],
+  [0x1f4f1,'NOTE'],[0x1f437,'wallet'],[0x2602,'perk-RAINCOAT'],[0x1f327,'rain'],[0x26d4,'rail-off'],
+  [0x1f6a7,'jam'],[0x1f4d3,'NOTE'],[0x1f5a8,'printer'],[0x1f48a,'medicine'],[0x1f4da,'BOOK']
+]);
+function messageArt(text, fallback) {
+  const line=String(text);
+  const prefix=line.match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*\s*/u);
+  const key=prefix ? messageIcons.get(line.codePointAt(0)) || fallback || 'NOTE' : fallback;
+  return (key ? routePic(key)+' ' : '')+escapeHtml(line.slice(prefix?.[0].length || 0));
+}
+const errandArt = errand => messageIcons.get(errand?.icon?.codePointAt(0)) || 'parcel';
+const eventArt = event => event.off ? 'rail-off' : event.mode==='walk' ? 'rain' : 'jam';
+const personaArt = key => key==='injured' ? 'PATCH' : key==='fit' ? 'perk-RECOVERY' : key==='weak' ? 'bonus-REST' : 'heart';
+const starsArt = count => [1,2,3].map(i=>routePic(i<=count?'star':'empty')).join('');
+function pinImage(key,node,label,done=false) {
+  return `<image data-stop-pin="${node.id}" href="/assets/guide/${key}.svg" x="${node.x-14}" y="${node.y-48}" width="28" height="28" pointer-events="none" role="img" aria-label="${escapeHtml(label)}" opacity="${done ? .55 : 1}"/>`;
+}
 const won = (n) => '₩' + Number(n).toLocaleString('ko-KR');
 const MODE_ORDER = ['subway', 'bus', 'walk'];
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,19 +41,32 @@ const sess = {
   get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
-let settings = Object.assign({ dark: false, reduce: false, tut: true }, store.get('route.settings', {}));
-function applySettings() {
+let settings = Object.assign({
+  dark: false,
+  reduce: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  tut: true
+}, store.get('route.settings', {}));
+function applySettings(save = true) {
   document.body.classList.toggle('dark', settings.dark);
   document.body.classList.toggle('reduce', settings.reduce);
-  store.set('route.settings', settings);
+  if (save) store.set('route.settings', settings);
 }
+function syncSettings() {
+  Object.assign(settings, store.get('route.settings', {}));
+  applySettings(false);
+  if ($('#m-dark')) $('#m-dark').checked = settings.dark;
+  if ($('#m-reduce')) $('#m-reduce').checked = settings.reduce;
+  if ($('#m-infinity-tut')) $('#m-infinity-tut').checked = store.get('route.infinity.tutorial', true);
+}
+window.addEventListener('storage', syncSettings);
+window.addEventListener('pageshow', syncSettings);
 
 async function api(path, body, controller = new AbortController()) {
   const timeout = setTimeout(() => controller.abort(), path === '/api/simulate/start' ? 35000 : path === '/api/feedback' ? 25000 : 15000);
   try {
     const res = await fetch(path, { ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: controller.signal });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(data.error || 'error'); e.code = data.error; e.upstreamStatus = data.upstreamStatus; throw e; }
+    if (!res.ok) { const e = new Error(data.error || 'error'); e.code = data.error; e.status = res.status; e.upstreamStatus = data.upstreamStatus; throw e; }
     layoutGeo(data); layoutGeo(data && data.state);
     return data;
   } finally { clearTimeout(timeout); }
@@ -182,9 +217,10 @@ let S = null;            // 서버가 준 라운드 상태
 let result = null;       // 라운드 결과
 let ctx = { kind: 'endless', round: 1, scenarioId: null };
 let scenarios = [], levels = [], personas = {};
-const WX = { clear: '☀️', rain: '🌧️' };
+const WX = {clear:'sun',rain:'rain'};
 const progress = () => store.get('route.progress', {});
-const unlocked = (id) => id === 1 || (progress()[id - 1] || 0) > 0;
+const unlocked = (id, pr) => id === 1 || pr[id - 1] > 0;
+const nextLevel = (pr = progress()) => levels.find(l => unlocked(l.id, pr) && !(pr[l.id] > 0));
 let sel = null, selMode = null;
 let overlay = null;      // { opt:[steps], my:[steps] }
 let busy = false;
@@ -194,11 +230,12 @@ let replayTok = 0, paused = false, replaying = false;
 let roundToken = 0;
 let sessionCtx = null;
 let weekBriefing = null;
+let weekResultPending = false;
 
 /* ── 모달 ── */
 let modalDismiss = null;
 function modal(title, html, actions = [], options = {}) {
-  $('#modal-title').textContent = title;
+  $('#modal-title').innerHTML = messageArt(title, title==='CLEAR'?'bonus-CLEAR':title==='FAILED'?'bonus-FAILED':null);
   $('#modal-body').innerHTML = html;
   const box = $('#modal-actions');
   box.innerHTML = ''; box.style.flexDirection = '';
@@ -207,7 +244,7 @@ function modal(title, html, actions = [], options = {}) {
   actions.forEach((a) => {
     const b = document.createElement('button');
     b.className = 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '');
-    b.textContent = a.label;
+    b.innerHTML = messageArt(a.label);
     b.onclick = () => { closeModal(false); a.fn && a.fn(); };
     box.appendChild(b);
   });
@@ -229,9 +266,9 @@ function notify(message) {
   notify.timer = setTimeout(() => el.classList.add('hidden'), 5500);
 }
 function confirmNewGame(action, continuingWeekId = null) {
-  const activeRound = S && S.status === 'active';
+  const activeRound = S?.status === 'active' || records.roundId;
   const pendingWeek = weekBriefing && weekBriefing.weekId !== continuingWeekId;
-  if (!activeRound && !pendingWeek) return action();
+  if (!activeRound && !pendingWeek && !weekResultPending) return action();
   modal('진행 중인 여정을 바꿀까요?', '<p>새 게임을 시작하면 현재 판으로 돌아올 수 없어요. 완료한 레벨과 별점은 유지돼요.</p>', [
     { label: '취소' }, { label: '새 게임 시작', primary: true, fn: action },
   ]);
@@ -252,20 +289,29 @@ function show(id) { $$('.screen').forEach((s) => s.classList.toggle('active', s.
 async function refreshStats() {
   const mine = store.get('route.plays', 0), thisSession = sess.get('plays', 0);
   let line = `이 기기 플레이 ${mine}회 · 이번 접속 ${thisSession}회`;
+  $('#stats').textContent = line;
   try { const h = await api('/api/history'); line += ` · 전체 ${h.plays}회 (클리어 ${h.clears})`; } catch { /* 서버 기록 없어도 OK */ }
   $('#stats').textContent = line;
+  if ($('#route-stats')) $('#route-stats').textContent = line;
 }
 
-// 설정 팝업 (시작 화면의 설정 버튼 / 게임 내 ⚙ 버튼 공용)
+// 설정 팝업 (시작 화면의 설정 버튼 / 게임 내 설정 버튼 공용)
 function openSettings() {
   const row = (id, label, on) => `<label class="row"><span>${label}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
-  modal('⚙ 설정',
-    row('m-dark', '다크 모드', settings.dark) + row('m-reduce', '애니메이션 줄이기', settings.reduce) + row('m-tut', '튜토리얼 자동 표시 (게임 내)', settings.tut) +
-    '<div class="reset-section"><b>이 기기의 진행 기록</b><p>완료한 레벨과 별점을 이 브라우저에 저장해요.</p><button class="btn small danger" id="m-reset">기록 초기화</button></div><div class="stats" id="m-note"></div>',
+  const infinityTutorial = $('a[href="/infinity.html"]')
+    ? row('m-infinity-tut', 'INFINITY 새 도전 시 튜토리얼 표시', store.get('route.infinity.tutorial', true))
+    : '';
+  const remoteReset = records.profile ? '<div class="reset-section"><b>서버에 저장한 개인 기록</b><p>기기 초기화 후에도 서버에 저장된 별점은 다음 접속 때 복원돼요.</p><button class="btn small danger" id="erase-profile">서버와 기기 기록 모두 삭제</button></div>' : '';
+  modal('설정',
+    row('m-dark', '다크 모드', settings.dark) + row('m-reduce', '애니메이션 줄이기', settings.reduce) + row('m-tut', 'ROUTE 튜토리얼 자동 표시', settings.tut) +
+    infinityTutorial +
+    '<div class="reset-section"><b>이 브라우저의 ROUTE 기록</b><p>레벨 해금과 별점, 플레이 횟수만 삭제해요.</p><button class="btn small danger" id="m-reset">기록 초기화</button></div><div class="stats" id="m-note"></div>' + remoteReset,
     [{ label: '닫기', primary: true }]);
   $('#m-dark').onchange = (e) => { settings.dark = e.target.checked; applySettings(); };
   $('#m-reduce').onchange = (e) => { settings.reduce = e.target.checked; applySettings(); };
   $('#m-tut').onchange = (e) => { settings.tut = e.target.checked; if (settings.tut) store.del('route.tutDone'); applySettings(); };
+  $('#m-infinity-tut')?.addEventListener('change', (e) => store.set('route.infinity.tutorial', e.target.checked));
+  if ($('#erase-profile')) $('#erase-profile').onclick = records.confirmErase;
   $('#m-reset').onclick = () => modal('진행 기록을 지울까요?', '<p>이 기기에 저장된 레벨 해금과 별점, 플레이 횟수를 삭제해요. 삭제한 기록은 복구할 수 없어요.</p><p>화면 설정과 서버의 전체 플레이 기록은 유지돼요.</p>', [
     { label: '취소', fn: openSettings },
     { label: '기록 삭제', danger: true, fn: () => {
@@ -284,6 +330,7 @@ function setVB() {
   map.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const px = Math.min(map.clientWidth / vb.w, map.clientHeight / vb.h);   // 화면px / 지도단위
   const bar = $('#scale-bar'); if (bar) bar.style.width = Math.max(20, Math.min(160, 200 * px)) + 'px';
+  fitMobileStops();
   if (typeof placeModes === 'function') placeModes();
 }
 // 처음 화면·전체 보기: 실제 지도 모드는 역이 있는 범위에 맞춰 확대하고, 기본 모드는 전체 지도를 보여 준다.
@@ -403,12 +450,117 @@ function availableDestinations() {
 }
 const ln = (a, b, cls) => { const A = S.nodes[a], B = S.nodes[b]; return `<line class="edge ${cls}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`; };
 
+// Project labels and hit targets in screen pixels. The route graph, world positions,
+// pan/zoom viewBox and Kakao layer remain unchanged.
+function fitMobileStops() {
+  if (!S || !map.getScreenCTM) return;
+  if (!mobile()) {
+    if (map.classList.contains('mobile-stops')) {
+      map.classList.remove('mobile-stops');
+      map.style.removeProperty('--route-unit');
+      for (const e of map.querySelectorAll('[data-fit]')) {
+        e.removeAttribute('transform');
+        e.removeAttribute('data-fit');
+        e.style.removeProperty('visibility');
+      }
+    }
+    return;
+  }
+  const frame=map.getBoundingClientRect(), matrix=map.getScreenCTM();
+  if (!matrix || !frame.width || !frame.height || matrix.a<=0) return;
+  map.classList.add('mobile-stops');
+  const z=matrix.a, ox=matrix.e-frame.left, oy=matrix.f-frame.top;
+  const nodes=[...map.querySelectorAll('.station-target')].map(g=>{
+    const n=S.nodes[+g.dataset.id], circle=g.querySelector('.node'), text=g.querySelector('.label');
+    const priority=n.id===S.cur||n.id===sel?0:g.hasAttribute('role')?1:
+      [S.start,S.dest,S.errand?.node,result?.hintDetail?.from].includes(n.id)?2:3;
+    const r=priority===3?4.5:n.id===S.cur?8:7;
+    return {n,g,circle,text,priority,r,x:ox+n.x*z,y:oy+n.y*z,ink:text.getBBox(),hit:g.querySelector('.station-hit')};
+  }).sort((a,b)=>a.priority-b.priority);
+  const controls=[...wrap.querySelectorAll('.map-switch,.location-btns,.round-options,.event-banner,.map-attrib')]
+    .map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height)
+    .map(b=>[b.left-frame.left-2,b.top-frame.top-2,b.right-frame.left+2,b.bottom-frame.top+2]);
+  // Keep the zoom controls in the top margin. On short screens, leave
+  // gaps for station taps and pins before laying out their names.
+  const tools=wrap.querySelector('.zoom-btns');
+  if (tools.offsetWidth) {
+    const occupied=controls.concat(nodes.map(({x,y,r,g})=>{
+      const pad=g.hasAttribute('role')?24:r+4;
+      return [x-pad,y-pad,x+pad,y+pad];
+    }));
+    const inset=tools.offsetLeft, top=tools.offsetTop, bottom=top+tools.offsetHeight;
+    const buttons=[...tools.children].map(el=>({el,x:inset+el.offsetLeft,w:el.offsetWidth}));
+    let shift=0;
+    for (const {el,x,w} of buttons.reverse()) {
+      const area=dx=>[x-dx-2,top-2,x-dx+w+2,bottom+2];
+      const options=[shift,...occupied.map(b=>x+w+3-b[0]).filter(dx=>dx>shift && dx<=inset-4)];
+      shift=options.sort((a,b)=>a-b).find(dx=>occupied.every(b=>!boxHit(b,area(dx)))) ?? shift;
+      el.style.setProperty('--zoom-offset',(-shift)+'px');
+      controls.push(area(shift));
+    }
+  }
+  const square=(x,y,r)=>[x-r,y-r,x+r,y+r];
+  const bounds=[...controls,...nodes.map(o=>square(o.x,o.y,o.r+2))];
+  const lines=S.edges.map(e=>[e.a,e.b].map(id=>({x:ox+S.nodes[id].x*z,y:oy+S.nodes[id].y*z})));
+  const fits=b=>b[0]>=2&&b[1]>=2&&b[2]<=frame.width-2&&b[3]<=frame.height-2&&!bounds.some(t=>boxHit(t,b));
+  function position(el,x,y,cx,cy,sx,sy=sx) {
+    el.dataset.fit='';
+    el.setAttribute('transform',`translate(${(x-ox)/z} ${(y-oy)/z}) scale(${sx/z} ${sy/z}) translate(${-cx} ${-cy})`);
+  }
+  const zoomText=Math.max(1,Math.min(1.26,z));
+  const baseLabels=[...map.querySelectorAll('.geo-label')].map(el=>[el,el.getBBox()]);
+  map.style.setProperty('--route-unit',(1/z)+'px');
+  for (const el of map.querySelectorAll('[data-stop-pin]')) {
+    const o=nodes.find(row=>row.n.id===Number(el.dataset.stopPin));
+    const spot=[[0,-1],[1,-1],[-1,-1],[1,0],[-1,0]].map(([dx,dy])=>[o.x+dx*19,o.y+dy*20])
+      .find(([x,y])=>fits(square(x,y,8)));
+    el.dataset.fit='';
+    el.style.visibility=spot?'visible':'hidden';
+    if(!spot)continue;
+    bounds.push(square(...spot,8));
+    position(el,...spot,o.n.x,o.n.y-34,16/28);
+  }
+  for (const {g,n,x,y,text,ink,r,circle,priority,hit} of nodes) {
+    position(circle,x,y,n.x,n.y,r/Number(circle.getAttribute('r')));
+    for(const ring of g.querySelectorAll('.xfer-ring,.hint-ring'))
+      position(ring,x,y,n.x,n.y,(r+4)/Number(ring.getAttribute('r')));
+    const area=hit.getBBox();
+    position(hit,x,y,area.x+area.width/2,area.y+area.height/2,44/area.width,44/area.height);
+    const w=ink.width*zoomText/2+2,h=ink.height*zoomText/2+1;
+    const dy=r+h+3, dx=r+w+4;
+    const offsets=[[0,dy],[0,-dy],[dx,0],[-dx,0],[w+2,dy],[-w-2,dy],[w+2,-dy],[-w-2,-dy]];
+    if(priority<3)offsets.push([0,dy+12],[0,-dy-12],[dx+10,0],[-dx-10,0],[w+4,dy+10],[-w-4,dy+10],[w+4,-dy-10],[-w-4,-dy-10]);
+    let best=null;
+    if(x>=0 && x<=frame.width && y>=0 && y<=frame.height) {
+      for(const [i,[a,b]] of offsets.entries()){
+        const tx=Math.max(w+3,Math.min(frame.width-w-3,x+a)),ty=y+b;
+        const box=[tx-w,ty-h,tx+w,ty+h];
+        if(!fits(box))continue;
+        const score=i+lines.filter(([p,q])=>segHitsBox(p,q,box)).length*3;
+        if(!best||score<best.score)best={box,score,tx,ty};
+        if(!score)break;
+      }
+    }
+    text.dataset.fit='';
+    text.style.visibility=best?'visible':'hidden';
+    if (!best)continue;
+    bounds.push(best.box);
+    position(text,best.tx,best.ty,ink.x+ink.width/2,ink.y+ink.height/2,zoomText);
+  }
+  for(const [el,b] of baseLabels){
+    const x=ox+z*b.x,y=oy+z*b.y;
+    el.dataset.fit='';
+    el.style.visibility=fits([x,y,x+b.width*z,y+b.height*z])?'visible':'hidden';
+  }
+}
+
 function render() {
   if (!S) return;
   const reach = new Set(availableDestinations());
+  const hintId = result?.hintDetail?.from;
   const look = (n) => {
     const reachable = reach.has(n.id);
-    const quiet = !reachable && n.id !== S.cur && n.id !== S.dest && n.id !== S.start;   // 지금 갈 수 없는 역은 작고 흐리게
+    const quiet = !reachable && n.id !== hintId && n.id !== S.cur && n.id !== S.dest && n.id !== S.start;
     return { reachable, quiet, r: n.id === S.cur ? 12 : quiet ? 7 : 10 };
   };
   const labels = placeLabels(reach, look);
@@ -430,8 +582,8 @@ function render() {
   });
   h += parts.idle + parts.act;
   if (overlay) {
-    overlay.my.forEach((st) => { h += ln(st.from, st.to, 'my'); });
     overlay.opt.forEach((st) => { h += ln(st.from, st.to, 'opt'); });
+    overlay.my.forEach((st) => { h += ln(st.from, st.to, 'my'); });
   }
   h += S.nodes.map((n) => {
     const cls = ['node'];
@@ -442,18 +594,19 @@ function render() {
     const { reachable, quiet, r } = look(n);
     if (quiet) cls.push('quiet');
     const L = labels.at[n.id], hit = L.hit;
-    return `<g class="station-target" data-id="${n.id}" ${reachable ? `role="button" tabindex="0" aria-label="${escapeHtml(n.name)} 선택" aria-pressed="${n.id === sel}"` : ''}>
+    return `<g class="station-target${n.id === hintId ? ' hint-stop' : ''}" data-id="${n.id}" ${reachable ? `role="button" tabindex="0" aria-label="${escapeHtml(n.name)} 선택" aria-pressed="${n.id === sel}"` : ''}>
+      ${n.id === hintId ? `<circle class="hint-ring" cx="${n.x}" cy="${n.y}" r="20"/>` : ''}
       <rect class="station-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2] - hit[0]}" height="${hit[3] - hit[1]}" rx="10"/>
       ${n.isTransfer && !quiet ? `<circle class="xfer-ring" cx="${n.x}" cy="${n.y}" r="${r + 5}"/>` : ''}
       <circle class="${cls.join(' ')}" cx="${n.x}" cy="${n.y}" r="${r}"/>
       <text class="label${quiet ? ' quiet' : ''}" x="${L.x}" y="${L.y}" text-anchor="${L.anchor}">${escapeHtml(n.name)}</text></g>`;
   }).join('');
   const st = S.nodes[S.start], ds = S.nodes[S.dest];
-  h += `<text x="${st.x}" y="${st.y - 22}" font-size="24" pointer-events="none" text-anchor="middle">⌂</text>`;
-  h += `<text x="${ds.x}" y="${ds.y - 22}" font-size="28" pointer-events="none" text-anchor="middle">⚑</text>`;
-  if (S.errand) { const en = S.nodes[S.errand.node]; h += `<text x="${en.x}" y="${en.y - 20}" font-size="26" pointer-events="none" text-anchor="middle" ${S.errand.done ? 'opacity=".45"' : ''}>${S.errand.icon}${S.errand.done ? '✔' : ''}</text>`; }
+  h += pinImage('home',st,'출발') + pinImage('flag',ds,'목적지');
+  if (S.errand) h += pinImage(S.errand.done?'check':errandArt(S.errand),S.nodes[S.errand.node],S.errand.done?'심부름 완료':S.errand.goal,S.errand.done);
   h += `<circle id="mk" class="marker" pointer-events="none" cx="${markerPos.x}" cy="${markerPos.y}" r="11"/>`;
   map.innerHTML = h;
+  fitMobileStops();
   if (typeof kakaoMapRender === 'function') kakaoMapRender(); // 실제 지도(kakaoMap.js)도 같은 상태로 갱신
 }
 
@@ -484,19 +637,23 @@ function updateHud() {
   $('#hud-round').textContent = S.mode === 'campaign' ? 'C' : S.mode === 'level' ? 'L' + S.levelId : S.week ? S.week.name : S.round;
   const ev = S.event, bn = $('#event-banner');
   bn.classList.toggle('hidden', !ev); bn.classList.toggle('on', !!ev && ev.active);
-  if (ev) bn.textContent = ev.active ? `${ev.icon} ${ev.title} 발생 중` : ev.at != null ? `⚠ ${Math.max(0, ev.at - S.used)}분 후 ${ev.title} (출발 ${ev.at}분부터)` : `⚠ 오늘 중 ${ev.title} 예보 (시각 미상)`;
+  if (ev) {
+    const when=ev.active?'진행 중':ev.at!=null?`${Math.max(0,ev.at-S.used)}분 후 · 출발 ${ev.at}분부터`:'예보 · 시각 미정';
+    bn.innerHTML=routePic(eventArt(ev))+' '+escapeHtml(ev.title)+' · '+when+' · '+evEffect(ev);
+  }
   $('#mission-sub').innerHTML = missionSub();
+  if (ev) fitMobileStops();
   $('#map-attrib').classList.toggle('hidden', !S.usesSegmentTimes);
   document.body.classList.toggle('has-stam', !!S.stamina);
   if (S.stamina) {
     $('#hud-stam').textContent = `${S.stamina.left} / ${S.stamina.max}`;
     $('#stam-fill').style.width = Math.max(0, 100 * S.stamina.left / S.stamina.max) + '%';
   }
-  $('#log').innerHTML = S.path.map((p) => `<li>${S.nodes[p.from].name} → ${S.nodes[p.to].name} <small>(${MODES[p.mode].icon} ${p.time}분 · ${p.transfer && p.cost === 0 ? '환승 무료' : won(p.cost)})</small></li>`).join('') || '<li style="list-style:none;opacity:.6">아직 이동 기록이 없어요</li>';
+  $('#log').innerHTML = S.path.map((p) => `<li>${escapeHtml(S.nodes[p.from].name)} → ${escapeHtml(S.nodes[p.to].name)} <small>(${routePic(p.mode,MODES[p.mode].name)} ${p.time}분 · ${p.transfer && p.cost === 0 ? '환승 무료' : won(p.cost)})</small></li>`).join('') || '<li style="list-style:none;opacity:.6">이동 기록 없음</li>';
 }
 
 function moveUnavailable(q) {
-  if (!q) return '이 구간에 노선 없음';
+  if (!q) return '노선 없음';
   if (q.cost > S.resLeft) return `교통비 ${won(q.cost - S.resLeft)} 부족`;
   if (S.stamina && q.stam > S.stamina.left) return `체력 ${q.stam - S.stamina.left} 부족`;
   if (S.used + q.time > S.limit) return `제한 시간 ${S.used + q.time - S.limit}분 초과`;
@@ -510,15 +667,24 @@ function placeModes() {
   const host = pop ? wrap : modesSlot;
   if (modesEl.parentElement !== host) host.appendChild(modesEl);
   modesEl.classList.toggle('pop', pop);
+  modesEl.setAttribute('aria-describedby',pop?'move-rule':'selection-step');
   modesEl.classList.toggle('hidden', pop && !open);
   if (!pop || !open) { modesEl.style.left = modesEl.style.top = ''; return; }
   const m = map.getScreenCTM(); if (!m) return;
   const p = map.createSVGPoint(); p.x = S.nodes[sel].x; p.y = S.nodes[sel].y;
   const s = p.matrixTransform(m), r = wrap.getBoundingClientRect();
   const x = s.x - r.left, y = s.y - r.top, w = modesEl.offsetWidth, h = modesEl.offsetHeight, gap = 20;
-  const left = x + gap + w <= r.width - 8 ? x + gap : x - gap - w;   // 오른쪽에 자리가 없으면 왼쪽
+  const hit=map.querySelector(`[data-id="${sel}"] .station-hit`)?.getBoundingClientRect();
+  const rightEdge=Math.max(x+gap,hit ? hit.right-r.left+7 : x+gap);
+  const leftEdge=Math.min(x-gap,hit ? hit.left-r.left-7 : x-gap);
+  const left=rightEdge+w<=r.width-8 ? rightEdge : leftEdge-w;
+  let top=y-h/2;
+  if(left<8 && hit) {
+    if(hit.bottom-r.top+h+15<=r.height)top=hit.bottom-r.top+7;
+    else if(hit.top-r.top-h>=15)top=hit.top-r.top-h-7;
+  }
   modesEl.style.left = Math.max(8, Math.min(r.width - w - 8, left)) + 'px';
-  modesEl.style.top = Math.max(8, Math.min(r.height - h - 8, y - h / 2)) + 'px';
+  modesEl.style.top = Math.max(8, Math.min(r.height - h - 8, top)) + 'px';
 }
 
 function updateFooter() {
@@ -528,11 +694,17 @@ function updateFooter() {
     const m = b.dataset.mode, q = quote(m), reason = sel != null ? moveUnavailable(q) : '';
     const ok = active && sel != null && !reason;
     b.disabled = !ok;
-    const detail = !active ? (busy ? '이동 준비 중' : '라운드 종료') : sel == null ? '역을 먼저 선택하세요' : reason || `${q.time}분 · ${q.transfer && q.cost === 0 ? '환승 무료' : won(q.cost)}${S.stamina ? ` · 체력 −${q.stam}` : ''}`;
-    b.innerHTML = `<span class="mode-symbol" aria-hidden="true">${MODES[m].icon}</span><span>${MODES[m].name}</span><small>${detail}</small>`;
+    const hinted = result?.hintDetail?.mode === m;
+    b.classList.toggle('hint-mode', hinted);
+    const detail = hinted ? '힌트 수단' : !active ? (busy ? '이동 준비 중' : '라운드 종료') : sel == null ? '' : reason || `${q.time}분 · ${q.transfer && q.cost === 0 ? '환승 무료' : won(q.cost)}${S.stamina ? ` · 체력 −${q.stam}` : ''}`;
+    const values=text=>text.split(' · ').map(part=>`<em>${escapeHtml(part)}</em>`).join(' ');
+    const left = ok ? `${S.limit-S.used-q.time}분 · ${won(S.resLeft-q.cost)}${S.stamina?' · 체력 '+(S.stamina.left-q.stam):''}` : '';
+    const after = ok ? `<small class="after-move"><b>이동 후</b> ${values(left)}</small>` : '';
+    b.innerHTML = `<span class="mode-symbol" aria-hidden="true">${routePic(m)}</span><span>${MODES[m].name}</span><small class="move-quote">${ok?values(detail):escapeHtml(detail)}</small>${after}`;
     b.title = detail;
+    b.setAttribute("aria-keyshortcuts",String(MODE_ORDER.indexOf(m)+1));
   });
-  $('#info-xfer').textContent = S && S.status === 'active' ? (S.rem > 0 ? `환승 가능 · ${S.rem}분 이내 탑승` : '다음 대중교통 탑승 시 요금 결제') : '';
+  $('#info-xfer').textContent = S && S.status === 'active' ? (S.rem > 0 ? `환승 가능 · ${S.rem}분 이내 탑승` : '다음 탑승 시 결제') : '';
   placeModes();
   $('#btn-giveup').disabled = !active;
   $$('#game header button').forEach((b) => { b.disabled = busy; });
@@ -542,20 +714,38 @@ function updateFooter() {
 
 /* ── 라운드 시작 ── */
 const evEffect = (ev) => (ev.off ? `${MODES[ev.mode].name} 이용 불가` : `${MODES[ev.mode].name} 시간 ×${ev.mul}`);
-function missionSub() {
-  let h = S.scenario ? S.scenario.text : '';
-  if (S.errand) h += `<div class="errand ${S.errand.done ? 'done' : ''}">${S.errand.icon} ${S.errand.goal} ${S.errand.done ? '✔' : '(지도의 ' + S.errand.icon + ' 역)'}</div>`;
-  if (S.goals) h += goalsHtml(S.goals);
-  return h;
+// Keep optional tasks and their star condition in one place.
+function assignment() {
+  if (!S.errand) return '';
+  const task=S.errand;
+  return `${routePic(task.done?'check':errandArt(task))} 선택 경유 · ${escapeHtml(S.nodes[task.node].name)} · ${task.done?'완료':escapeHtml(task.goal)}`;
 }
-const goalTexts = (g) => ['제한 시간 안에 도착', g.errand && S.errand ? `${S.errand.icon} ${S.errand.goal}` : `⏱ ${g.time}분 이내 도착`, g.kind === 'money' ? `💰 교통비 ${won(g.max)} 이하 사용` : `❤️ 체력 ${g.max} 이하 소모`];
+function conditions() {
+  const tags=S.scenario?.tags || [];
+  if (tags.length) return tags.map(tag=>messageArt(tag)).join(' · ');
+  // This route restriction is part of the level description, not the event feed.
+  if (S.scenario?.text?.includes('일부 구간은 걸어갈 수 없다')) return routePic('walk')+' 일부 구간 도보 불가';
+  return '';
+}
+function missionSub() {
+  const extra=S.errand && !S.goals?.errand ? `<div class="errand ${S.errand.done?'done':''}">${assignment()}</div>` : '';
+  const goals=S.goals ? goalsHtml(S.goals) : '';
+  return [conditions(),extra,goals].join('') || `${routePic('clock')} 제한 시간 ${S.limit}분`;
+}
+const goalTexts = g => [
+  `${S.limit}분 내 도착`,
+  g.errand && S.errand ? assignment() : `${g.time}분 내 도착`,
+  g.kind === 'money' ? `교통비 ${won(g.max)} 이하` : `체력 소모 ${g.max} 이하`
+];
 function goalsHtml(g, hit) {
   const keys = ['arrive', 'time', 'res'];
-  return `<ul class="goals">${goalTexts(g).map((t, i) => `<li class="${hit && hit[keys[i]] ? 'hit' : ''}">${hit ? (hit[keys[i]] ? '★' : '☆') : '★'} ${t}</li>`).join('')}</ul>`;
+  return `<ul class="goals">${goalTexts(g).map((t, i) => `<li class="${hit && hit[keys[i]] ? 'hit' : ''}">${routePic(!hit || hit[keys[i]]?'star':'empty',hit?(hit[keys[i]]?'달성':'미달성'):'')} ${t}</li>`).join('')}</ul>`;
 }
 
 // retry=true: 같은 지도(맵·조건 동일)에서 이동 상태만 초기화해 다시 시작
-async function startRound(retry) {
+const requestId = () => window.crypto?.randomUUID?.();
+const actionFields = version => Number.isInteger(version) ? {actionId:requestId(),expectedVersion:version} : {};
+async function startRound(retry, startRequestId = requestId()) {
   if (busy) return;
   retry = retry === true && !!S;
   const token = ++roundToken;
@@ -571,13 +761,15 @@ async function startRound(retry) {
     updateFooter();
     goHome();
   };
-  modal('라운드 준비 중', '<p role="status">이동 경로와 기준 소요 시간을 확인하고 있어요. 준비하는 동안 게임 시간은 흐르지 않아요.</p>',
+  modal('라운드 준비 중', '<p role="status">경로와 소요 시간 확인 중 · 게임 시간 정지</p>',
     [{ label: '홈으로', fn: cancel }], { onDismiss: cancel });
   try {
-    const next = await api(retry ? '/api/simulate/retry' : '/api/simulate/start', retry ? { sessionId: S.sessionId } : ctx.kind === 'campaign' ? { mode: 'campaign', scenarioId: ctx.scenarioId } : ctx.kind === 'level' ? { mode: 'level', levelId: ctx.levelId } : ctx.kind === 'week' ? { mode: 'week', weekId: ctx.weekId, choice: ctx.choice } : { mode: 'endless', round: ctx.round }, controller);
+    const params = retry ? { sessionId: S.sessionId } : ctx.kind === 'campaign' ? { mode: 'campaign', scenarioId: ctx.scenarioId } : ctx.kind === 'level' ? { mode: 'level', levelId: ctx.levelId } : ctx.kind === 'week' ? { mode: 'week', weekId: ctx.weekId, choice: ctx.choice } : { mode: 'endless', round: ctx.round };
+    if (!retry) params.hintPolicy = 'staged';
+    const next = await api(retry ? '/api/simulate/retry' : '/api/simulate/start', {...params, startRequestId}, controller);
     if (token !== roundToken) return;
     closeModal(false);
-    S = next; sessionCtx = { ...ctx }; weekBriefing = null;
+    S = next; sessionCtx = { ...ctx }; weekBriefing = null; weekResultPending = false;
   } catch (e) {
     if (token !== roundToken) return;
     if (sessionCtx) ctx = { ...sessionCtx };
@@ -604,25 +796,51 @@ async function startRound(retry) {
     };
     modal(expired ? '이 지도의 보관 시간이 끝났어요' : '여정을 시작하지 못했어요', `<p>${expired ? '같은 지도로 재도전할 수 없어요. 새 지도로 시작할 수 있어요.' : (Object.hasOwn(startErrors, e.code) ? startErrors[e.code] : '연결을 확인한 뒤 다시 시도해 주세요.')}</p>`, [
       { label: '홈으로', fn: goHome },
-      { label: expired ? '새 지도로 시작' : '다시 시도', primary: true, fn: () => { ctx = { ...requestedCtx }; startRound(expired ? false : retry); } },
+      { label: expired ? '새 지도로 시작' : '다시 시도', primary: true, fn: () => { ctx = { ...requestedCtx }; startRound(expired ? false : retry, expired ? undefined : startRequestId); } },
     ]);
     return;
   }
-  result = null; overlay = null; sel = null; selMode = null;
-  $('#panel-result').classList.add('hidden'); $('#panel-compare').classList.add('hidden'); $('#panel-log').classList.remove('hidden');
+  records.roundId = null;
+  displayRound(retry);
+}
+
+// 새 라운드와 같은 레이아웃을 사용하되 복구 시 플레이 횟수와 튜토리얼은 그대로 둔다.
+function restoreRound({state, result: savedResult}) {
+  replayTok++; anim++; replaying = false;
+  S = state;
+  ctx = {kind:S.mode, levelId:S.levelId, round:S.round, scenarioId:S.scenario?.id, weekId:S.week?.weekId};
+  sessionCtx = {...ctx};
+  weekBriefing = null;
+  weekResultPending = false;
+  records.roundId = null;
+  closeModal(false);
+  displayRound(false, true);
+  if (savedResult) onRoundEnd(savedResult);
+}
+function displayRound(retry, restored = false) {
+  result = null; sel = null; selMode = null;
+  resetComparison();
+  $('#review-note').replaceChildren();
+  $('#panel-result').classList.add('hidden'); $('#panel-log').classList.remove('hidden');
   $('#tutorial').classList.add('hidden');
-  markerPos = { x: S.nodes[S.start].x, y: S.nodes[S.start].y };
+  markerPos = { x: S.nodes[S.cur].x, y: S.nodes[S.cur].y };
   const d = S.nodes[S.dest];
-  $('#mission').textContent = `${d.name}에 도착하기`;
+  $('#mission').innerHTML = routePic('flag','목적지')+' '+escapeHtml(d.name);
   $('#mission-sub').innerHTML = missionSub();
   show('game'); initPanels(); render(); updateHud();
   { const h = startView(); vb = { x: h.cx - 500 * h.s, y: h.cy - 300 * h.s, w: 1000 * h.s, h: 600 * h.s }; setVB(); }
+  if (restored) { busy = false; updateFooter(); keepInView(S.nodes[S.cur]); return; }
   const play = Number(store.get('route.plays', 0)) + 1;
   store.set('route.plays', play); sess.set('plays', sess.get('plays', 0) + 1);
   busy = false; updateFooter();
-  if (retry) { notify('같은 지도에서 다시 출발해요.'); return; }
+  if (retry) { notify('같은 지도 재도전'); return; }
   // One briefing per new round. Closing it is equivalent to starting play.
-  modal(S.scenario ? S.scenario.title : `라운드 ${S.round}`, `<p class="briefing-route">${escapeHtml(S.nodes[S.start].name)} <span>→</span> ${escapeHtml(d.name)}</p>${S.scenario ? `<p>${escapeHtml(S.scenario.text)}</p>` : ''}<div class="chips"><span class="chip">시간 ${S.limit}분</span><span class="chip">교통비 ${won(S.resources)}</span>${S.stamina ? `<span class="chip">체력 ${S.stamina.max}</span>` : ''}</div>${S.errand ? `<p class="msg">${escapeHtml(S.errand.ask)}<br><small>${escapeHtml(S.nodes[S.errand.node].name)}에 들러주세요. 지도에 ${S.errand.icon}로 표시돼요. (선택)</small></p>` : ''}${S.event ? `<p class="msg warn">${S.event.icon} ${escapeHtml(S.event.text)}<br><small>${S.event.at != null ? `${S.event.at}분 이후 출발하는 이동부터` : '발생 시점부터'} ${evEffect(S.event)}</small></p>` : ''}${S.goals ? goalsHtml(S.goals) : ''}`, [
+  const ev=S.event;
+  const alert=ev ? `<p class="msg warn">${routePic(eventArt(ev))} ${escapeHtml(ev.text)}<br><small>${ev.at != null ? `${ev.at}분 이후 출발하는 이동부터` : '발생 시점부터'} ${evEffect(ev)}</small></p>` : '';
+  modal(S.scenario ? S.scenario.title : `라운드 ${S.round}`,
+    `<p class="briefing-route">${routePic('home','출발')} ${escapeHtml(S.nodes[S.start].name)} <span>→</span> ${routePic('flag','목적지')} ${escapeHtml(d.name)}</p>
+    <div class="chips"><span class="chip">${routePic('clock','제한 시간')} ${S.limit}분</span><span class="chip">${routePic('wallet','교통비')} ${won(S.resources)}</span>${S.stamina ? `<span class="chip">${routePic('heart','체력')} ${S.stamina.max}</span>` : ''}</div>
+    ${alert}<div class="briefing-goals">${S.goals||S.errand?missionSub():conditions()}</div>`, [
     { label: '출발하기', primary: true, fn: maybeTutorial },
   ], { onDismiss: maybeTutorial });
 }
@@ -660,7 +878,8 @@ async function moveBy(mode) {
   busy = true; updateFooter();
   const from = S.nodes[S.cur], to = S.nodes[sel];
   try {
-    const r = await api('/api/simulate/step', { sessionId: S.sessionId, to: sel, mode: selMode });
+    const r = await api('/api/simulate/step', { sessionId: S.sessionId, to: sel, mode: selMode, ...actionFields(S.version) });
+    document.dispatchEvent(new window.CustomEvent('route:depart', {detail:{mode,result:r.result?.status}}));
     await moveMarker(from, to, 600, false);
     S = r.state; sel = null; selMode = null;
     markerPos = { x: S.nodes[S.cur].x, y: S.nodes[S.cur].y };
@@ -670,33 +889,35 @@ async function moveBy(mode) {
     if (r.result) onRoundEnd(r.result);
   } catch (e) {
     busy = false; selMode = null;
+    if (e.code === 'stale_version' || e.code === 'round_over') return records.resume(S.sessionId);
     if (e.code === 'session_not_found') modal('세션 만료', '보관 시간이 끝났거나 서버가 재시작됐어요. 새 지도로 다시 시작해 주세요.', [{ label: '확인', primary: true, fn: startRound }]);
     else { render(); updateFooter(); notify('이동하지 못했어요. 연결과 남은 자원을 확인한 뒤 다시 시도해 주세요.'); }
   }
 }
 $('#btn-giveup').onclick = () => {
   if (!S || S.status !== 'active' || busy) return;
-  modal('포기할까요?', '이번 라운드를 포기하고 최적 경로를 확인합니다.', [
+  modal('포기할까요?', '이번 라운드는 실패로 기록돼요. 같은 지도 재도전 가능', [
     { label: '취소' },
-    { label: '포기', primary: true, fn: async () => { busy = true; updateFooter(); try { const r = await api('/api/simulate/giveup', { sessionId: S.sessionId }); S = r.state; busy = false; render(); updateHud(); updateFooter(); onRoundEnd(r.result); } catch { busy = false; updateFooter(); notify('포기 요청을 완료하지 못했어요. 다시 시도해 주세요.'); } } },
+    { label: '포기', primary: true, fn: async () => { busy = true; updateFooter(); try { const r = await api('/api/simulate/giveup', { sessionId: S.sessionId, ...actionFields(S.version) }); S = r.state; busy = false; render(); updateHud(); updateFooter(); onRoundEnd(r.result); } catch (e) { busy = false; updateFooter(); if (e.status === 409) return records.resume(S.sessionId); notify('포기 요청을 완료하지 못했어요. 다시 시도해 주세요.'); } } },
   ]);
 };
 
 /* ── 결과 / 비교 / 재생 ── */
 const coachLoading = 'AI가 플레이 결과를 분석하고 있어요...';
-const coachContentMarkup = `<div class="coach-heading"><strong>AI ROUTE COACH</strong><small data-coach-source></small></div>
+const coachContentMarkup = `<details><summary><span class="coach-heading"><strong>플레이 피드백</strong><small data-coach-source></small></span></summary>
   <p data-coach-state role="status"></p>
   <div data-coach-sections hidden>
     <section class="coach-section"><h3>플레이 평가</h3><p data-coach-field="evaluation"></p></section>
     <section class="coach-section"><h3>최적 경로와의 비교</h3><p data-coach-field="comparison"></p></section>
     <section class="coach-section"><h3>다음 플레이 TIP</h3><p data-coach-field="tip"></p></section>
-  </div>`;
+  </div></details>`;
 const coachMarkup = `<div class="route-coach" data-coach-feedback aria-live="polite">${coachContentMarkup}</div>`;
 let coachRequestToken = 0;
 
 async function loadRoundFeedback(sessionId) {
   const token = ++coachRequestToken;
-  const areas = [$('#panel-result [data-coach-feedback]'), $('#modal-body [data-coach-feedback]')];
+  if (S?.guidance?.unlocked === false) return;
+  const areas = [$('#panel-result [data-coach-feedback]'), $('#modal-body [data-coach-feedback]')].filter(Boolean);
   areas.forEach(area => {
     area.innerHTML = coachContentMarkup;
     area.setAttribute('aria-busy', 'true');
@@ -724,33 +945,93 @@ async function loadRoundFeedback(sessionId) {
   });
 }
 
+// 공개 여부는 서버가 결정한다. 이전 저장본은 응답에 남아 있는 경로만 사용한다.
+function reviewRoutes() {
+  if (!result || S?.guidance?.unlocked === false) return [];
+  const routes = [];
+  for (const [key, label] of [['optimal', '최단 시간'], ['cheapest', '최저 비용']]) {
+    const route = result[key];
+    if (!Array.isArray(route?.steps) || !route.steps.length) continue;
+    if (!route.steps.every(st => st && S.nodes[st.from] && S.nodes[st.to] && Object.hasOwn(MODES, st.mode))) continue;
+    const first = routes[0];
+    if (first && route.time === first.time && route.cost === first.cost) {
+      first.label = '최단 시간 · 최저 비용';
+    } else {
+      routes.push({ ...route, key, label });
+    }
+  }
+  return routes;
+}
+
+function hintMarkup(r) {
+  const { failures, unlockAt } = S.guidance || {};
+  const point = r.hintDetail;
+  const station = S.nodes[point?.from];
+  const mode = MODES[point?.mode];
+  const step = point?.index ? point.index + '번 이동 후' : '출발 지점';
+  return `<div class="review-hint">
+    <strong>같은 지도에서 ${failures}회 실패</strong>
+    ${station ? `<div class="hint-place">${step} · ${escapeHtml(station.name)}
+      ${mode ? `<b>${mode.name}</b>` : ''}</div>` : ''}
+    <p>${escapeHtml(r.hint || '')}</p>
+    <small>경로 비교 · 성공 또는 같은 지도 ${unlockAt}회 실패 시 공개</small>
+  </div>`;
+}
+
 function onRoundEnd(r) {
+  clearTimeout(notify.timer);
+  $('#ui-notice').classList.add('hidden');
+  weekResultPending = S.mode === 'week';
   result = r; sel = null; selMode = null; updateFooter();
   $('#panel-result').classList.remove('hidden'); setCollapsed('panel-result', false);
   $('#result-list').innerHTML = `
-    <li><span>⏱ 소요 시간</span><b>${r.usedTime}분 / ${r.limit}분</b></li>
-    <li><span>💰 사용 자금</span><b>${won(r.usedRes)} / ${won(S.resources)}</b></li>
-    ${S.stamina ? `<li><span>❤️ 남은 체력</span><b>${S.stamina.left} / ${S.stamina.max}</b></li>` : ''}
-    <li><span>▮ 최적 대비 효율</span><b>${r.status === 'success' ? r.efficiency + '%' : '-'}</b></li>`;
+    <li><span>소요 시간</span><b>${r.usedTime}분 / ${r.limit}분</b></li>
+    <li><span>사용 교통비</span><b>${won(r.usedRes)} / ${won(S.resources)}</b></li>
+    ${S.stamina ? `<li><span>남은 체력</span><b>${S.stamina.left} / ${S.stamina.max}</b></li>` : ''}
+    ${r.status === 'success' ? `<li><span>최적 대비 효율</span><b>${r.efficiency}%</b></li>` : ''}`;
   $('#grade').textContent = r.grade;
   const ok = r.status === 'success';
-  const checks = `<ul class="checks"><li>${r.checks.arrived ? '✔' : '✖'} 목적지 도착</li><li>${r.checks.inTime ? '✔' : '✖'} 시간 내 도착</li><li>${r.checks.efficient ? '✔' : '✖'} 효율적인 경로</li></ul>`;
+  const routes = reviewRoutes();
+  const locked = S.guidance?.unlocked === false;
+  const allowCoach = routes.length > 0;
+  const checks = r.checks ? `<ul class="checks"><li>${routePic(r.checks.arrived?'check':'close',r.checks.arrived?'달성':'미달성')} 목적지 도착</li><li>${routePic(r.checks.inTime?'check':'close',r.checks.inTime?'달성':'미달성')} 시간 내 도착</li><li>${routePic(r.checks.efficient?'check':'close',r.checks.efficient?'달성':'미달성')} 효율적인 경로</li></ul>` : '';
+  const note = locked ? hintMarkup(r) : r.hint ? `<p>${escapeHtml(r.hint)}</p>` : '';
+  const reason = !ok && r.reason ? `<p>${escapeHtml(r.reason)}</p>` : '';
+  $('#review-note').innerHTML = reason + note;
+  // 경로 비교가 잠긴 판에서도 원래의 재도전·다음 버튼은 사용할 수 있다.
+  const actions = routes.length ? $('#panel-compare') : $('#panel-result');
+  actions.appendChild($('#btn-retry'));
+  actions.appendChild($('#btn-next'));
+  $('#btn-next').textContent = ok || ['campaign','week'].includes(ctx.kind) ? nextLabel() : '새 지도로 도전 ›';
+  $('#btn-next').classList.toggle('primary', ok);
+  $('#btn-retry').classList.toggle('primary', !ok);
+  const panelCoach = $('#panel-result [data-coach-feedback]');
+  panelCoach.classList.toggle('hidden', !allowCoach);
+  if (!allowCoach) panelCoach.replaceChildren();
+  if (locked) render();
   if (ctx.kind === 'level' && r.stars > 0) {
     const p = progress(); p[ctx.levelId] = Math.max(p[ctx.levelId] || 0, r.stars); store.set('route.progress', p);
   }
   const isLv = ctx.kind === 'level' && S.goals;
-  const starsHtml = isLv ? `<div class="stars-big">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>${goalsHtml(S.goals, r.hit)}` : '';
+  const starsHtml = isLv ? `<div class="stars-big">${starsArt(r.stars)}<span class="guide-sr">별 ${r.stars}개</span></div>${goalsHtml(S.goals, r.hit)}` : '';
   const story = r.story ? `<p class="msg">${escapeHtml(r.story)}</p>` : '';
   const retryBtn = { label: '같은 지도 재도전', fn: () => startRound(true) };
   const exitBtn = ctx.kind === 'level' ? { label: '레벨 선택', fn: openLevels } : { label: '홈으로', fn: goHome };
+  const compare = routes.length ? [{ label: '경로 비교', fn: showCompare }] : [];
+  const coach = allowCoach ? coachMarkup : '';
+  const dismiss = { onDismiss: showReview };
   if (ok) {
-    modal('CLEAR', `${starsHtml}<div class="big-grade">${r.grade}</div>${story}${isLv ? '' : checks}<p>최적 대비 효율 ${r.efficiency}% (최적 ${r.optimal.time}분 / 내 경로 ${r.usedTime}분)</p>${coachMarkup}`,
-      [{ label: nextLabel(), primary: true, fn: nextRound }, retryBtn, { label: '경로 비교', fn: showCompare }, exitBtn], { onDismiss: showCompare });
+    const fastest = routes.find(route => route.key === 'optimal');
+    const summary = fastest ? `내 경로 ${r.usedTime}분 · 최단 ${fastest.time}분 · 효율 ${r.efficiency}%` : `소요 시간 ${r.usedTime}분`;
+    modal('CLEAR', `<div class="finish-score"><div class="big-grade">${escapeHtml(r.grade)}</div>${starsHtml}</div>${story}${isLv ? '' : checks}<p class="finish-numbers">${summary}</p>${coach}`,
+      [{ label: nextLabel(), primary: true, fn: nextRound }, retryBtn, ...compare, exitBtn], dismiss);
   } else {
-    modal('FAILED', `<p>${escapeHtml(r.reason)}</p>${story}${checks}<p><b>💡 ${r.hint}</b></p>${coachMarkup}`,
-      [{ ...retryBtn, primary: true }, { label: '경로 비교', fn: showCompare }, { label: '최적 경로 재생', fn: () => { showCompare(); replay(); } }, ...(ctx.kind === 'week' ? [{ label: nextLabel(), fn: nextRound }] : []), exitBtn], { onDismiss: showCompare });
+    if (routes.length) compare.push({ label: routes[0].label + ' 재생', fn: () => { showCompare(); replay(); } });
+    else if (r.hintDetail) compare.push({ label: '지도에서 힌트 보기', fn: showReview });
+    modal('FAILED', reason + story + (locked ? '' : checks) + note + coach,
+      [{ ...retryBtn, primary: true }, ...compare, ...(ctx.kind === 'week' ? [{ label: nextLabel(), fn: nextRound }] : []), exitBtn], dismiss);
   }
-  void loadRoundFeedback(S.sessionId);
+  if (allowCoach) void loadRoundFeedback(S.sessionId);
 }
 
 const nextLabel = () => (ctx.kind === 'week' ? (S && S.week && S.week.day >= 5 ? '일주일 결과 ›' : '다음 날 ›') : ctx.kind === 'campaign' ? '메인으로' : ctx.kind === 'level' ? (ctx.levelId < 15 ? '다음 레벨 ›' : '레벨 선택') : '다음 라운드 ›');
@@ -766,40 +1047,87 @@ function nextRound() {
   startRound();
 }
 
-function routeRow(label, steps, best, total, res) {
-  const chain = [S.nodes[S.start].name];
-  steps.forEach((s) => chain.push(`${MODES[s.mode].icon}${s.transfer ? '🔁' : ''}`, `${S.nodes[s.to].name}`));
-  return `<div class="route-row"><span class="tag ${best ? 'best' : ''}">${best ? '👑 ' : ''}${label}</span>${chain.join(' › ')}<br><small>⏱ ${total}분 · 💰 ${won(res)}</small></div>`;
+function routeStats({steps, time, cost}) {
+  const stamina = steps.reduce((sum, step) => sum + (step.stamina ?? 0), 0);
+  return `${time}분 · ${won(cost)}${S.stamina ? ' · 체력 ' + stamina : ''}`;
 }
-function showCompare() {
+
+function routeRow(label, route, style) {
+  const chain = [escapeHtml(S.nodes[S.start].name)];
+  for (const st of route.steps) {
+    const transport = MODES[st.mode];
+    chain.push(`<span>${transport.name}${st.transfer ? ' 환승' : ''}</span> ${escapeHtml(S.nodes[st.to].name)}`);
+  }
+  return `<div class="review-route ${style}"><strong>${label}</strong>
+    <span>${routeStats(route)}</span><p>${chain.join(' › ')}</p></div>`;
+}
+
+function resetComparison() {
+  overlay = null;
+  replayTok++;
+  paused = replaying = false;
+  $('#panel-compare').classList.add('hidden');
+  $('#route-choices').replaceChildren();
+  $('#compare-text').replaceChildren();
+  setReplayBtn();
+}
+
+function showReview() {
   if (!result) return;
-  overlay = { my: S.path, opt: result.optimal.steps };
-  $('#panel-log').classList.add('hidden');
-  $('#panel-compare').classList.remove('hidden'); setCollapsed('panel-compare', false);
-  $('#compare-text').innerHTML = routeRow('내 경로', S.path, false, S.used, S.path.reduce((a, p) => a + p.cost, 0)) +
-    routeRow('최적 경로', result.optimal.steps, true, result.optimal.time, result.optimal.cost) +
-    `<p>💡 ${result.hint}</p>`;
-  $('#btn-next').textContent = result.status === 'success' || ctx.kind === 'campaign' || ctx.kind === 'week' ? nextLabel() : '새 지도로 도전 ›';
+  if (reviewRoutes().length) return showCompare(overlay?.key);
+  resetComparison();
+  const point = S.nodes[result.hintDetail?.from];
+  if (point) zoomTo(point.x, point.y, Math.min(homeView().s, 0.55), 350);
+  render();
+}
+
+function showCompare(key) {
+  const routes = reviewRoutes();
+  const selected = routes.find(route => route.key === key) || routes[0];
+  if (!selected) return;
+  replayTok++;
+  paused = replaying = false;
+  markerPos = {x:S.nodes[S.cur].x, y:S.nodes[S.cur].y};
+  overlay = { my: S.path, opt: selected.steps, key: selected.key, label: selected.label };
+  $('#panel-compare').classList.remove('hidden');
+  setCollapsed('panel-compare', false);
+  const choices = $('#route-choices');
+  if (!choices.childElementCount && routes.length > 1) {
+    for (const route of routes) {
+      const button = document.createElement('button');
+      button.dataset.route = route.key;
+      button.innerHTML = `${route.label}<small>${Number(route.time)}분 · ${won(route.cost)}</small>`;
+      button.onclick = () => showCompare(route.key);
+      choices.appendChild(button);
+    }
+  }
+  for (const button of choices.children) button.setAttribute('aria-pressed', String(button.dataset.route === selected.key));
+  const mine = {steps:S.path, time:S.used, cost:S.path.reduce((sum,p) => sum+p.cost,0)};
+  $('#compare-text').innerHTML = routeRow(selected.label, selected, 'l-opt') + routeRow('내 경로', mine, 'l-my');
+  setReplayBtn();
   zoomHome(500);
   render();
 }
 $('#btn-next').onclick = nextRound;
 $('#btn-retry').onclick = () => startRound(true);
 
-function setReplayBtn() { $('#btn-replay').textContent = replaying ? (paused ? '▶ 계속' : '⏸ 일시정지') : '↻ 최적 경로 재생하기'; }
+function setReplayBtn() {
+  $('#btn-replay').disabled = !overlay;
+  $('#btn-replay').textContent = replaying ? (paused ? '계속' : '일시정지') : (overlay ? overlay.label + ' 재생' : '경로 재생');
+}
 $('#btn-replay').onclick = () => { if (replaying) { paused = !paused; setReplayBtn(); } else replay(); };
 
 async function replay() {
-  if (!result) return;
+  const selected = reviewRoutes().find(route => route.key === overlay?.key);
+  if (!selected || replaying || busy) return;
   const tok = ++replayTok; paused = false; replaying = true; setReplayBtn();
-  const steps = result.optimal.steps;
-  overlay = { my: S.path, opt: [] };
+  overlay.opt = [];
   markerPos = { x: S.nodes[S.start].x, y: S.nodes[S.start].y };
   render();
   await zoomTo(markerPos.x, markerPos.y, 0.4, 700);
-  for (const st of steps) {
-    if (tok !== replayTok) return;
+  for (const st of selected.steps) {
     while (paused && tok === replayTok) await sleep(100);
+    if (tok !== replayTok) return;
     await moveMarker(S.nodes[st.from], S.nodes[st.to], 1100, true);
     if (tok !== replayTok) return;
     overlay.opt.push(st); render();
@@ -812,22 +1140,49 @@ async function replay() {
 
 /* ── 튜토리얼 ── */
 const TUT = [
-  '① 테두리가 강조된 역이나 역 이름을 누르면 수단 카드에 소요 시간(분)과 요금이 나와요. 카드를 누르면 바로 이동해요. (이동은 되돌릴 수 없어요 · 단축키 1 2 3)',
-  '② 이동 자금(원)은 한정되어 있어요. 지하철·버스는 탈 때마다 요금이 나가고, 도보는 무료예요.',
-  '③ 하차 후 30분 이내에 다시 지하철·버스를 타면 환승 무료(+3분). 너무 오래 걸으면 환승이 불가해져 요금을 다시 내요!',
-  '④ 제한 시간 안에 🚩에 도착하세요. 최적 경로와 비교해 등급이 매겨져요.',
+  ['reachable','역 선택','강조된 역이나 하단 목록에서 선택'],
+  ['ticket','이동 수단','누르면 바로 이동 · 되돌리기 불가'],
+  ['transfer','환승','하차 후 30분 이내 · 걷는 만큼 차감'],
+  ['flag','도착 목표','시간 안에 도착하면 경로 비교 가능']
 ];
+function routeExample(index) {
+  if (index===2) return `<div class="trip-sample">${routePic('bus')} 하차 → ${routePic('walk')} 도보 10분 → 환승 20분 남음</div><small>기본요금 무료 · 환승 3분 추가 · 별도 운임 가능</small>`;
+  if(!S?.nodes || S.status!=='active') return '';
+  const dest = S.nodes[S.dest], here=S.nodes[S.cur], ids=availableDestinations();
+  const count=id=>MODE_ORDER.filter(m=>S.quotes[`${id}:${m}`]).length;
+  const target = ids.find(id=>count(id)===MODE_ORDER.length) ?? ids.find(id=>count(id)>1) ?? ids[0];
+  if(index===3) return `<div class="trip-sample">${routePic('current')} ${escapeHtml(here.name)} → ${routePic('flag')} ${escapeHtml(dest.name)} · ${S.limit-S.used}분 남음</div>`;
+  if(target==null) return '';
+  const caption = `${escapeHtml(here.name)} → ${escapeHtml(S.nodes[target].name)}`;
+  if(index===0) return `<div class="trip-sample">${routePic('current')} ${escapeHtml(here.name)} → ${routePic('reachable')} ${escapeHtml(S.nodes[target].name)}</div>`;
+  const lines=MODE_ORDER.map((m,i)=>{
+    const q=S.quotes[`${target}:${m}`];
+    if(!q)return '';
+    const problem=moveUnavailable(q);
+    return `<div><b>${routePic(m)} <kbd>${i+1}</kbd> ${MODES[m].name}</b><span>${q.time}분 · ${won(q.cost)}</span><small>${problem || `이동 후 ${S.limit-S.used-q.time}분 · ${won(S.resLeft-q.cost)}${S.stamina?' · 체력 '+(S.stamina.left-q.stam):''}`}</small></div>`;
+  }).join('');
+  return `<div class="trip-compare"><b>${caption} · 단축키</b>${lines}</div>`;
+}
+function showRouteLesson() {
+  const [key,title,body]=TUT[tutIdx];
+  $('#tut-text').innerHTML=`<small>튜토리얼 ${tutIdx+1}/${TUT.length}</small><h3>${routePic(key)} ${title}</h3>${body}${routeExample(tutIdx)}`;
+}
 let tutIdx = 0;
 function maybeTutorial() { if (settings.tut && !store.get('route.tutDone', false)) runTutorial(); }
-function runTutorial() { if (busy) return; tutIdx = 0; $('#tutorial').classList.remove('hidden'); $('#tut-text').textContent = `튜토리얼 1/${TUT.length}\n` + TUT[0]; $('#tut-next').textContent = '다음'; }
-function endTutorial() { $('#tutorial').classList.add('hidden'); store.set('route.tutDone', true); }
+function runTutorial() { if (busy) return; tutIdx = 0; $('#tutorial').classList.remove('hidden'); showRouteLesson(); $('#tut-next').textContent = '다음'; $('#tut-next').focus({preventScroll:true}); }
+function endTutorial(outcome = 'skipped') {
+  if ($('#tutorial').classList.contains('hidden')) return;
+  $('#tutorial').classList.add('hidden'); store.set('route.tutDone', true);
+  const eventId = requestId();
+  if (records.profile && eventId) api('/api/profile/tutorial', {eventId, mode:'classic', outcome}).catch(()=>{});
+}
 $('#tut-next').onclick = () => {
   tutIdx += 1;
-  if (tutIdx >= TUT.length) return endTutorial();
-  $('#tut-text').textContent = `튜토리얼 ${tutIdx + 1}/${TUT.length}\n` + TUT[tutIdx];
+  if (tutIdx >= TUT.length) return endTutorial('completed');
+  showRouteLesson();
   if (tutIdx === TUT.length - 1) $('#tut-next').textContent = '완료';
 };
-$('#tut-skip').onclick = endTutorial;
+$('#tut-skip').onclick = () => endTutorial();
 $('#tut-text').style.whiteSpace = 'pre-line';
 
 /* ── 레벨 선택 ── */
@@ -838,12 +1193,12 @@ async function loadLevels() {
 }
 function renderLevelGrid() {
   const pr = progress();
-  const recommended = levels.find((l) => unlocked(l.id) && !(pr[l.id] > 0))?.id;
+  const recommended = nextLevel(pr)?.id;
   $('#level-grid').innerHTML = levels.map((l) => {
-    const st = pr[l.id] || 0, ok = unlocked(l.id), current = l.id === recommended;
-    return `<button class="level-tile ${current ? 'recommended' : ''}" data-lv="${l.id}" ${ok ? '' : 'disabled'} aria-label="레벨 ${l.id} ${escapeHtml(l.title)}, ${ok ? `별 ${st}개` : `레벨 ${l.id - 1} 완료 후 해금`}"><span class="level-top"><b>${String(l.id).padStart(2, '0')}</b><span class="wx">${WX[l.weather] || ''}${personas[l.persona].icon}</span></span><strong>${escapeHtml(l.title)}</strong><span class="stars">${ok ? '★'.repeat(st) + '☆'.repeat(3 - st) : '잠김'}</span><small>${!ok ? `레벨 ${l.id - 1} 완료 후 해금` : st ? '클리어' : '도전 가능'}</small></button>`;
+    const st = pr[l.id] || 0, ok = unlocked(l.id, pr), current = l.id === recommended;
+    return `<button class="level-tile ${current ? 'recommended' : ''}" data-lv="${l.id}" ${ok ? '' : 'disabled'} aria-label="레벨 ${l.id} ${escapeHtml(l.title)}, ${ok ? `별 ${st}개` : `레벨 ${l.id - 1} 완료 후 해금`}"><span class="level-top"><b>${String(l.id).padStart(2, '0')}</b><span class="wx">${routePic(WX[l.weather] || 'sun',l.weather==='rain'?'비':'맑음')}${routePic(personaArt(l.persona),personas[l.persona].name)}</span></span><strong>${escapeHtml(l.title)}</strong><span class="stars">${ok ? starsArt(st) : '잠김'}</span><small>${!ok ? `레벨 ${l.id - 1} 완료 후 해금` : st ? '클리어' : '도전 가능'}</small></button>`;
   }).join('');
-  $('#levels-total').textContent = `★ ${Object.values(pr).reduce((a, b) => a + b, 0)} / ${levels.length * 3}`;
+  $('#levels-total').innerHTML = `${routePic('star','모은 별')} ${Object.values(pr).reduce((a, b) => a + b, 0)} / ${levels.length * 3}`;
   $$('.level-tile').forEach((b) => { b.onclick = () => openLevelCard(Number(b.dataset.lv)); });
 }
 async function openLevels() {
@@ -854,12 +1209,14 @@ async function openLevels() {
 async function openLevelCard(id) {
   if (!(await loadLevels())) return;
   const l = levels.find((x) => x.id === id), p = personas[l.persona];
-  const chips = [`${WX[l.weather]} ${l.weather === 'rain' ? '비' : '맑음'}`, `${p.icon} ${p.name}`, `❤️ 체력 ${p.stamina}`]
-    .concat(p.walkMul > 1 ? ['🦶 걷기 체력 ×' + p.walkMul] : [], l.subwayOff ? ['🚇 지하철 중단'] : [], l.slack ? ['⏱ 시간 여유 적음'] : [], l.event ? [l.event] : [], l.errand ? [l.errand] : []);
+  const chips = [routePic(WX[l.weather] || 'sun')+' '+(l.weather === 'rain' ? '비' : '맑음'),
+    routePic(personaArt(l.persona))+' '+escapeHtml(p.name),routePic('heart')+' 체력 '+p.stamina]
+    .concat(l.text?.includes('일부 구간은 걸어갈 수 없다') ? [routePic('walk')+' 일부 구간 도보 불가'] : [])
+    .concat(p.walkMul > 1 ? [routePic('walk')+' 걷기 체력 ×' + p.walkMul] : [], l.subwayOff ? [routePic('rail-off')+' 지하철 중단'] : [], l.slack ? [routePic('clock')+' 시간 여유 적음'] : [], l.event ? [messageArt(l.event)] : [], l.errand ? [messageArt(l.errand)] : []);
   renderLevelGrid(); show('levels');
   modal(`Level ${l.id}. ${l.title}`,
-    `<div class="sit-card"><div class="sit-icons">${WX[l.weather]}${p.icon}</div><p>${l.text}</p><div class="chips">${chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div></div>`,
-    [{ label: '‹ 레벨 선택', fn: openLevels }, { label: '▶ 시작하기', primary: true, fn: () => confirmNewGame(() => { ctx = { kind: 'level', levelId: id, round: 1, scenarioId: null }; startRound(); }) }]);
+    `<div class="sit-card"><div class="chips">${chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div></div>`,
+    [{ label: '‹ 레벨 선택', fn: openLevels }, { label: '시작하기', primary: true, fn: () => confirmNewGame(() => { ctx = { kind: 'level', levelId: id, round: 1, scenarioId: null }; startRound(); }) }]);
 }
 $('#btn-levels').onclick = openLevels;
 $('#levels-back').onclick = goHome;
@@ -867,31 +1224,59 @@ $('#levels-back').onclick = goHome;
 /* ── 일주일 등교 캠페인 ── */
 const weekErr = () => modal('진행 초기화', '일주일 캠페인 진행 정보를 찾을 수 없어요. (서버 재시작 등) 처음부터 다시 시작해 주세요.', [{ label: '메인으로', primary: true, fn: () => { show('start'); refreshStats(); } }]);
 function weekLogHtml(w) {
-  return `<div class="week-log">${['월', '화', '수', '목', '금'].map((n, i) => { const l = w.log[i]; return `<span class="${l ? (l.ok ? 'ok' : 'late') : (i + 1 === w.day ? 'now' : '')}">${n}<br>${l ? (l.ok ? '✔' : '지각') : '·'}</span>`; }).join('')}</div>`;
+  return `<div class="week-log">${['월', '화', '수', '목', '금'].map((n, i) => { const l = w.log[i]; return `<span class="${l ? (l.ok ? 'ok' : 'late') : (i + 1 === w.day ? 'now' : '')}">${n}<br>${l ? (l.ok ? routePic('check','정시') : '지각') : '·'}</span>`; }).join('')}</div>`;
 }
 function showWeek(w) {
+  if (records.profile) records.week = w.done ? null : w;
   weekBriefing = w.done ? null : w;
   show('start');
   if (w.done) {
-    modal(w.ending.title, `${weekLogHtml(w)}<p>${w.ending.text}</p>`, [{ label: '메인으로', primary: true, fn: refreshStats }]);
+    modal(w.ending.title, `${weekLogHtml(w)}<p>정시 ${w.log.filter(d=>d.ok).length}회 · 지각 ${w.late}회${w.helped?' · 민수 부탁 완료':''}</p>`, [{ label: '메인으로', primary: true, fn: refreshStats }]);
     return;
   }
   const t = w.today, go = (choice) => () => confirmNewGame(() => { ctx = { kind: 'week', weekId: w.weekId, choice, round: 1, scenarioId: null }; startRound(); }, w.weekId);
   const last = w.log[w.log.length - 1];
   modal(t.title,
-    `${weekLogHtml(w)}<div class="sit-card"><p>${t.text}</p>
-      ${last && last.saved ? `<p class="msg">🐷 어제 남긴 교통비 중 ${won(last.saved)}을 저금했다.</p>` : ''}
-      ${t.errand ? `<p class="msg">📱 ${t.errand}</p>` : ''}${t.notes.map((n) => `<p class="msg">${n}</p>`).join('')}
-      ${t.choice && !t.choice.ok ? `<p class="msg">☂ 우산을 사고 싶지만 저금이 부족하다. (${won(t.choice.price)} 필요)</p>` : ''}
-      <div class="chips"><span class="chip">🐷 저금 ${won(w.savings)}</span><span class="chip">⏰ 지각 ${w.late}회</span>${t.event ? `<span class="chip">${t.event}</span>` : ''}</div></div>`,
-    [{ label: '그만두기', fn: refreshStats }].concat(t.choice && t.choice.ok ? [{ label: t.choice.label, fn: go(t.choice.id) }] : [], [{ label: t.choice && t.choice.ok ? '▶ 그냥 출발' : '▶ 출발하기', primary: true, fn: go() }]));
+    `${weekLogHtml(w)}<div class="sit-card">
+      ${last && last.saved ? `<p class="msg">${routePic('wallet')} 어제 저금 +${won(last.saved)}</p>` : ''}
+      ${t.errand ? `<p class="msg">${routePic('NOTE')} ${escapeHtml(t.errand)}</p>` : ''}${t.notes.map((n) => `<p class="msg">${messageArt(n)}</p>`).join('')}
+      ${t.choice && !t.choice.ok ? `<p class="msg">${routePic('perk-RAINCOAT')} 우산 ${won(t.choice.price)} · 저금 부족</p>` : ''}
+      <div class="chips"><span class="chip">${routePic('wallet')} 저금 ${won(w.savings)}</span><span class="chip">${routePic('clock')} 지각 ${w.late}회</span>${t.event ? `<span class="chip">${messageArt(t.event)}</span>` : ''}</div></div>`,
+    [{ label: '그만두기', fn: refreshStats }].concat(t.choice && t.choice.ok ? [{ label: t.choice.label, fn: go(t.choice.id) }] : [], [{ label: t.choice && t.choice.ok ? '그냥 출발' : '출발하기', primary: true, fn: go() }]));
 }
-async function weekNext() {
-  try { showWeek(await api('/api/week/next', { weekId: ctx.weekId })); } catch { weekErr(); }
+function weekNext() {
+  if (weekResultPending) return advanceWeek();
+}
+async function advanceWeek(saved) {
+  if (busy) return;
+  busy = true;
+  updateFooter();
+  try {
+    const weekId = saved?.weekId || ctx.weekId;
+    const current = saved || (Number.isInteger(S?.version) && await api('/api/week/resume?weekId=' + encodeURIComponent(weekId)));
+    if (current && !saved && current.sessionId !== S.sessionId) {
+      weekResultPending = false;
+      if (!current.sessionId) return showWeek(current);
+      records.week = current; show('start'); notify('다른 탭에서 진행한 등교를 이어갈 수 있어요.');
+      return;
+    }
+    const next = await api('/api/week/next', { weekId, ...actionFields(current?.version) });
+    weekResultPending = false;
+    showWeek(next);
+  } catch (e) {
+    if (e.code === 'week_not_found') { weekResultPending = false; weekErr(); }
+    else { showReview(); notify('다음 날을 불러오지 못했어요. 다시 시도해 주세요.'); }
+  } finally { busy = false; updateFooter(); }
 }
 $('#btn-week').onclick = async () => {
+  if (weekResultPending || (S?.mode === 'week' && S.status === 'active')) { $('#btn-resume').click(); return; }
   if (weekBriefing) { showWeek(weekBriefing); return; }
-  try { showWeek(await api('/api/week/start', {})); } catch { modal('서버 오류', '게임 서버에 연결할 수 없어요.', [{ label: '확인' }]); }
+  if (records.week) return records.resume(null, records.week);
+  if (busy) return;
+  busy = true; syncUI();
+  try { showWeek(await api('/api/week/start', {startRequestId:requestId()})); }
+  catch { modal('서버 오류', '게임 서버에 연결할 수 없어요.', [{ label: '확인' }]); }
+  finally { busy = false; syncUI(); }
 };
 
 /* ── 버튼 연결 ── */
@@ -899,7 +1284,9 @@ $('#btn-endless').onclick = () => confirmNewGame(() => { ctx = { kind: 'endless'
 $('#btn-settings').onclick = openSettings;
 $('#btn-campaign').onclick = async () => {
   try { scenarios = (await api('/api/routes')).scenarios; } catch { return modal('서버 오류', '캠페인 정보를 불러올 수 없어요.', [{ label: '확인' }]); }
-  modal('캠페인 모드', '<p>특정 상황이 주어지는 시나리오를 선택하세요.</p>', scenarios.map((s) => ({ label: s.title, fn: () => { ctx = { kind: 'campaign', round: 1, scenarioId: s.id }; startRound(); } })).concat([{ label: '닫기' }]));
+  modal('상황별 캠페인', '', scenarios.map((s) => ({
+    label: s.title, fn: () => confirmNewGame(() => { ctx = { kind: 'campaign', round: 1, scenarioId: s.id }; startRound(); }),
+  })).concat([{ label: '닫기' }]));
   $('#modal-actions').style.flexDirection = 'column';
 };
 // 게임 메뉴 (설정 · 라운드 포기 포함)
@@ -918,15 +1305,15 @@ function openMenu() {
 const HELP_TABS = { how: '게임 방법', legend: '지도 범례', source: '데이터 출처' };
 function helpBody(tab) {
   if (tab === 'how') {
-    return `<ol class="help-list">${TUT.map((t) => `<li>${escapeHtml(t.replace(/^[①②③④]\s*/, ''))}</li>`).join('')}</ol>
+    return `<ol class="help-list">${TUT.map(([key,title,body],i)=>`<li><b>${routePic(key)} ${title}</b><br>${body}${i===1||i===2?routeExample(i):''}</li>`).join('')}</ol>
       <button type="button" class="btn small" id="help-tutorial">튜토리얼 다시 보기</button>`;
   }
   if (tab === 'legend') {
     return `<ul class="help-legend">
-      <li><i class="lg-dot cur"></i>현재 위치</li><li><i class="lg-dot reach"></i>지금 이동할 수 있는 역</li><li>⌂ 출발 · ⚑ 목적지</li>
-      <li><i class="lg-line subway"></i>🚇 지하철 — 실제 지도 모드에서는 호선 색</li><li><i class="lg-line bus"></i>🚌 버스</li><li><i class="lg-line walk"></i>🚶 도보</li>
-      <li>역을 누르면 수단 카드에 소요 시간(분)이 나와요 · 지금 갈 수 있는 구간만 진하게 보여요</li>
-      <li>흐린 수단은 지금 탈 수 없어요 (시간·교통비·체력 부족 또는 운행 중단)</li></ul>`;
+      <li><i class="lg-dot cur"></i>현재 위치</li><li><i class="lg-dot reach"></i>지금 이동할 수 있는 역</li><li>${routePic('home')} 출발 · ${routePic('flag')} 목적지</li>
+      <li><i class="lg-line subway"></i>${routePic('subway')} 지하철 — 실제 지도 모드에서는 호선 색</li><li><i class="lg-line bus"></i>${routePic('bus')} 버스</li><li><i class="lg-line walk"></i>${routePic('walk')} 도보</li>
+      <li>진한 노선 · 현재 이동 가능</li>
+      <li>흐린 수단 · 시간·교통비·체력 부족 또는 운행 중단</li></ul>`;
   }
   const real = !!S?.usesSegmentTimes;
   return `<dl class="help-source">
@@ -978,7 +1365,7 @@ function metroHTML() {
     const tx = s.side === 'l' ? s.x - 14 : s.side === 'r' ? s.x + 14 : s.x, ty = s.side === 't' ? s.y - 14 : s.y + 4;
     const anchor = s.side === 'l' ? 'end' : s.side === 'r' ? 'start' : 'middle';
     h += `<circle class="sst ${x ? 'xf' : ''}" cx="${s.x}" cy="${s.y}" r="${x ? 8 : 6}" ${on ? 'style="fill:var(--accent)"' : ''}/>
-      <text class="sname ${me ? 'me' : ''}" x="${tx}" y="${ty}" text-anchor="${anchor}">${s.n}${x ? ` <tspan fill="#888" font-size="10">(${x}호선)</tspan>` : ''}${s.n === dst ? ' 🚩' : ''}${s.n === cur ? ' 📍' : ''}</text>`;
+      <text class="sname ${me ? 'me' : ''}" x="${tx}" y="${ty}" text-anchor="${anchor}">${s.n}${x ? ` <tspan fill="#888" font-size="10">(${x}호선)</tspan>` : ''}${s.n === dst ? ' (목적지)' : ''}${s.n === cur ? ' (현재)' : ''}</text>`;
   });
   h += '</svg><p class="sub-note">※ 참고용 간략 노선도입니다(광운대 인근 일부 구간, 실제 배치/거리와 다름). 게임 속 이동 시간은 [이번 라운드] 탭을 확인하세요.</p>';
   return h;
@@ -999,7 +1386,7 @@ function roundSubwayHTML() {
   const comp = {}; let c = 0;
   Object.keys(adj).forEach((k) => { if (comp[k] !== undefined) return; const q = [Number(k)]; comp[k] = c; while (q.length) { const n = q.pop(); adj[n].forEach((m) => { if (comp[m] === undefined) { comp[m] = c; q.push(m); } }); } c += 1; });
   const col = (n) => palette[comp[n] % palette.length];
-  let h = `<div class="sub-legend"><span><i style="background:var(--accent)"></i>지하철 구간 (기본요금 ${won(1550)}, 환승·별도운임은 이동 견적에 표시)</span><span>흐린 역: 지하철 없음</span><span>📍 출발 · 🚩 목적지 · 채워진 역: 현재 위치</span></div>
+  let h = `<div class="sub-legend"><span><i style="background:var(--accent)"></i>지하철 구간 (기본요금 ${won(1550)}, 환승·별도운임은 이동 견적에 표시)</span><span>흐린 역: 지하철 없음</span><span>${routePic('home')} 출발 · ${routePic('flag')} 목적지 · 채워진 역: 현재 위치</span></div>
     <svg viewBox="${subwayViewBox()}">`;
   se.forEach((e) => {
     const A = S.nodes[e.a], B = S.nodes[e.b];
@@ -1009,10 +1396,10 @@ function roundSubwayHTML() {
   S.nodes.forEach((n) => {
     const on = adj[n.id], isCur = n.id === S.cur;
     h += `<circle class="sst ${on ? 'xf' : ''}" cx="${n.x}" cy="${n.y}" r="${on ? 9 : 5}" ${isCur ? 'style="fill:var(--accent)"' : on ? '' : 'style="opacity:.5"'}/>
-      <text class="sname ${n.id === S.dest || isCur ? 'me' : ''}" x="${n.x}" y="${n.y + 26}" text-anchor="middle" ${on ? '' : 'style="opacity:.55"'}>${n.name}${n.id === S.dest ? ' 🚩' : ''}${n.id === S.start ? ' 📍' : ''}</text>`;
+      <text class="sname ${n.id === S.dest || isCur ? 'me' : ''}" x="${n.x}" y="${n.y + 26}" text-anchor="middle" ${on ? '' : 'style="opacity:.55"'}>${n.name}</text>${n.id===S.dest ? pinImage('flag',n,'목적지') : n.id===S.start ? pinImage('home',n,'출발') : ''}`;
   });
   h += '</svg>';
-  const rows = se.map((e) => `<tr><td>${S.nodes[e.a].name} ↔ ${S.nodes[e.b].name}</td><td>🚇 ${edgeTime(e, 'subway')}</td><td>🚶 ${edgeTime(e, 'walk')}</td><td>🚌 ${edgeTime(e, 'bus')}</td></tr>`).join('');
+  const rows = se.map((e) => `<tr><td>${S.nodes[e.a].name} ↔ ${S.nodes[e.b].name}</td><td>${routePic('subway')} ${edgeTime(e, 'subway')}</td><td>${routePic('walk')} ${edgeTime(e, 'walk')}</td><td>${routePic('bus')} ${edgeTime(e, 'bus')}</td></tr>`).join('');
   h += se.length ? `<table class="sub-table"><tr><th>구간</th><th>지하철</th><th>도보</th><th>버스</th></tr>${rows}</table>` : '<p>이번 라운드에는 지하철 구간이 없어요 (버스/도보로 이동).</p>';
   return h;
 }
@@ -1028,4 +1415,4 @@ $('#subway').addEventListener('click', (e) => { if (e.target.id === 'subway') $(
 $$('.tab').forEach((t) => { t.onclick = () => { subTab = t.dataset.tab; renderSubway(); }; });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#subway').classList.add('hidden'); });
 
-applySettings(); refreshStats();
+applySettings(false); refreshStats();
